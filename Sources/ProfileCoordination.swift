@@ -13,7 +13,7 @@ final class FileLease {
  }
  deinit { flock(descriptor,LOCK_UN);close(descriptor) }
 }
-private struct WorkerReservation:Codable {
+private struct WorkerReservation:Codable,Equatable {
  var pid:Int32
  var requested:Int
  var reserved:Int
@@ -65,7 +65,13 @@ final class ProfileCoordinator {
  }
  private func metadata(_ key:String)->URL { directory.appendingPathComponent("instance-\(key).json") }
  private func store(_ value:WorkerReservation,key:String)throws {
-  let url=metadata(key);try JSONEncoder().encode(value).write(to:url,options:.atomic)
+  let url=metadata(key)
+  // Reservations have no heartbeat. Read back under the transaction lock so
+  // a missing or damaged file is repaired even when the quota hasn't changed.
+  if let bytes=try? Data(contentsOf:url),
+     let current=try? JSONDecoder().decode(WorkerReservation.self,from:bytes),
+     current==value { return }
+  try JSONEncoder().encode(value).write(to:url,options:.atomic)
   try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
  }
  // A request persists while waiting. Reservations decrease only after the

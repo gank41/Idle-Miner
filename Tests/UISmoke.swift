@@ -33,6 +33,11 @@ class SmokeApp:MinerApp {
   let benchmark=NSMenuItem();benchmark.tag=1;startBenchmark(benchmark)
   precondition(benchmarkDeadline==nil,"An installing update must block benchmark launches")
   blockForUpdate=false
+  enabled=true
+  startBenchmark(benchmark)
+  precondition(benchmarkDeadline==nil && enabled && lastAlert != nil,"Paused mining must keep its session during a benchmark request")
+  enabled=false
+  lastAlert=nil
   let login=loginManager as! FakeLoginItem
   precondition(loginItem.state == .off && loginCheck.state == .off && !loginMiningCheck.isEnabled && loginMiningCheck.state == .off,"Login mining must default off and require parent login")
   NSApp.sendAction(loginItem.action!,to:loginItem.target,from:loginItem)
@@ -87,12 +92,26 @@ class SmokeApp:MinerApp {
    self.updateStatistics()
    @MainActor func color()->NSColor? { self.statusItem.button?.attributedTitle.attribute(.foregroundColor,at:0,effectiveRange:nil) as? NSColor }
    precondition(color()==NSColor.systemGray,"A balance must not turn a stopped miner green")
-   self.applyMiningHealth(MiningHealth(level:.working,message:"Mining working"))
+   self.refreshSharedMenu(level:"working",lines:["Working"])
    precondition(color()==NSColor.systemGreen,"Working icon must be green")
-   self.applyMiningHealth(MiningHealth(level:.issue,message:"Connection lost"))
-   precondition(color()==NSColor.systemRed && self.healthItem.title=="Connection lost","Issue must be red with explanation")
-   self.applyMiningHealth(MiningHealth(level:.inactive,message:"Paused"))
+   self.refreshSharedMenu(level:"inactive",lines:["Paused"])
    precondition(color()==NSColor.systemGray,"Paused icon must be gray")
+   do {
+    let other=try ProfileCoordinator(base:self.baseFolder,profile:"ETH")
+    let peer=try SharedMenuStore(base:self.baseFolder,profile:"ETH")
+    defer { withExtendedLifetime(other) {} }
+    try peer.publish(coin:"ETH",level:"issue",enabled:true,lines:["Lost connection"])
+    self.fatalError="Local failure"
+    self.updateStatistics()
+    precondition(color()==NSColor.systemRed && self.healthItem.title.contains("Local failure"))
+    self.stopMining()
+    precondition(color()==NSColor.systemRed,"A local stop must keep a peer's red status")
+    try peer.publish(coin:"ETH",level:"working",enabled:true,lines:["Working"])
+    self.updateStatistics()
+    precondition(color()==NSColor.systemGreen,"Other currency is still hashing")
+   } catch { Swift.fatalError("Peer status test failed: \(error)") }
+   self.updateStatistics()
+   precondition(color()==NSColor.systemGray,"Closed peer no longer supplies status")
    self.fatalError="Test engine exit"; self.updateStatistics()
    precondition(color()==NSColor.systemRed,"Engine failure must be red")
    self.stopMining(); precondition(color()==NSColor.systemGray,"Explicit stop acknowledges issue and returns gray")

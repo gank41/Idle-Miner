@@ -1,4 +1,4 @@
-import unittest, tempfile, sys, subprocess, time
+import os, unittest, tempfile, sys, subprocess, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import core
@@ -29,6 +29,25 @@ class Profiles(unittest.TestCase):
     a.reserve(2);self.assertEqual(b.update('BTC',4,4,8),2);b.reserve(2)
     self.assertEqual(b.update('LTC',4,4,8),0)
    finally:a.close();b.close()
+ def test_stable_quota_and_repair(self):
+  from coordination import Coordinator
+  with tempfile.TemporaryDirectory() as d:
+   a=Coordinator(d)
+   try:
+    for requested in (0,3):
+     self.assertEqual(a.update('LTC',requested,4,8),requested)
+     with a.meta.open() as record:
+      for _ in range(60):
+       self.assertEqual(a.update('LTC',requested,4,8),requested)
+       a.reserve(requested)
+      self.assertEqual(a.meta.stat().st_ino,os.fstat(record.fileno()).st_ino)
+     a.meta.write_text('{')
+     a.update('LTC',requested,4,8)
+     self.assertIn('"coin": "LTC"',a.meta.read_text())
+     a.meta.unlink()
+     a.update('LTC',requested,4,8)
+     self.assertTrue(a.meta.exists())
+   finally:a.close()
  def test_profile_collision(self):
   from coordination import Coordinator
   with tempfile.TemporaryDirectory() as d:

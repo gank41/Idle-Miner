@@ -23,7 +23,9 @@ final class Sensors {
   e.thermal=ProcessInfo.processInfo.thermalState.rawValue; e.memoryPressure=pressure; e.sleeping=sleeping
   if let snapshot=IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let type=IOPSGetProvidingPowerSourceType(snapshot)?.takeUnretainedValue() { e.onAC = (type as String)==kIOPSACPowerValue } else { e.onAC=false }
   var info=host_cpu_load_info(); var count=mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size/MemoryLayout<integer_t>.size)
-  let result=withUnsafeMutablePointer(to:&info) { $0.withMemoryRebound(to:integer_t.self,capacity:Int(count)) { host_statistics(mach_host_self(),HOST_CPU_LOAD_INFO,$0,&count) } }
+  let host=mach_host_self()
+  defer { mach_port_deallocate(mach_task_self_,host) }
+  let result=withUnsafeMutablePointer(to:&info) { $0.withMemoryRebound(to:integer_t.self,capacity:Int(count)) { host_statistics(host,HOST_CPU_LOAD_INFO,$0,&count) } }
   if result==KERN_SUCCESS {
    let now=[info.cpu_ticks.0,info.cpu_ticks.1,info.cpu_ticks.2,info.cpu_ticks.3]
    if let old=previous {

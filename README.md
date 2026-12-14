@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  Apple Silicon Macs &amp; 64-bit Linux · Free and open source · GPL-3.0<br>
+  Apple silicon &amp; Intel Macs · 64-bit Linux · Free and open source · GPL-3.0<br>
   <sub>By Jeffry Zander</sub>
 </p>
 
@@ -32,6 +32,26 @@
   <strong>Less CPU while you work &nbsp; · &nbsp; Shared limits across currencies &nbsp; · &nbsp; Opens stopped by default</strong>
 </p>
 
+## Download Idle Miner
+
+**1.9.6 (build 18)** · [GitHub release notes](https://github.com/gank41/Idle-Miner/releases/tag/v1.9.6) · [Setup guide](HOWTO.md)
+
+**Idle Miner now supports Intel Macs.** The new edition was tested on a 2013 Mac Pro running Monterey. This release also reduces disk writes, keeps the Mac menu bar icon red when another currency reports a problem, and improves Linux battery detection.
+
+| Download | Requirements | Updates |
+| --- | --- | --- |
+| **[Apple silicon Mac ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-macOS.dmg)** | macOS 14 Sonoma or later | In the app |
+| **[Intel Mac ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Intel-Monterey.dmg)** | macOS 12 Monterey or later | Manual |
+| **[Linux ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Linux.tar.gz)** | 64-bit ARM64 or x86_64 | In the app |
+
+**Which Mac do I have?** Open the Apple menu and choose [About This Mac](https://support.apple.com/en-us/116943). Look for **Chip** (Apple silicon) or **Processor** (Intel).
+
+**Mac installation.** Open the DMG, drag Idle Miner to Applications, then eject the disk image. Open Idle Miner from Applications and click **₿ → Settings** in the menu bar. The Dock icon is off by default. Mining stays off until you start it.
+
+**Linux installation.** Extract the archive, open Terminal in its folder and run `bash install.sh` as your desktop user. The installer builds locally and may request sudo for dependencies. See [Linux requirements](Linux/README.txt) for Fedora, Fedora Asahi, Ubuntu and Debian.
+
+[Apple silicon and Linux checksums](https://idleminer.app/downloads/v1.9.6/SHA256SUMS.txt) · [Intel Mac checksum](https://idleminer.app/downloads/v1.9.6/SHA256SUMS-Intel.txt)
+
 ## Your computer does the work. You stay in control.
 
 Mining means using your CPU to perform calculations for a cryptocurrency network. Idle Miner runs XMRig's RandomX / Monero engine; unMineable converts credited work into your selected payout currency. Choosing BTC or ETH selects the payout currency—it does not change the mining algorithm to Bitcoin or Ethereum.
@@ -39,25 +59,6 @@ Mining means using your CPU to perform calculations for a cryptocurrency network
 | 01 · Set it, then start it | 02 · Give your work room | 03 · See what's happening |
 | --- | --- | --- |
 | Save a public Receive address, choose a currency, and select **Start Mining**. Manual openings stay stopped. | Automatic mode uses one thread while you're active and increases after five minutes idle. You can choose to pause completely while active. | Mining Stats brings local work, provider balance, and payout progress together. Accepted shares are pool work; the provider handles wallet payments. |
-
-## Make it yours
-
-**Current release · 1.9.5 (build 17)** · [GitHub release notes](https://github.com/gank41/Idle-Miner/releases/tag/v1.9.5)
-
-**Fedora update fix.** If your install or update stopped near 99% with an error in `TlsGen.cpp`, 1.9.5 fixes the build with OpenSSL 4. If Idle Miner won’t open, use the Linux download below and follow the **Install** row. Your saved wallets and settings carry over.
-
-| | macOS | Linux |
-| --- | --- | --- |
-| **Download** | **[Download for Mac ↓](https://idleminer.app/downloads/v1.9.5/Idle-Miner-1.9.5-macOS.dmg)** | **[Download for Linux ↓](https://idleminer.app/downloads/v1.9.5/Idle-Miner-1.9.5-Linux.tar.gz)** |
-| **Your computer** | Apple Silicon · macOS 14 or later | 64-bit ARM64 or x86_64 · supported desktop distribution |
-| **Install** | Open the DMG and drag Idle Miner to Applications. | Extract the archive, open Terminal in its folder, and run `bash install.sh` as your desktop user. |
-| **At a glance** | Native Mac app, menu bar controls, optional Dock icon, resizable Mining Stats. | Fedora, Fedora Asahi, Ubuntu and recent Debian-family desktops with the required packages. |
-
-The Mac app is Developer ID signed, uses hardened runtime, and is notarized by Apple.
-
-Linux builds locally and needs internet for dependencies. The installer may request sudo for system packages; Qt 6 / PySide6 and KDE Frameworks 6 development packages must be available. Older distributions may lack them. Native Asahi hardware operation remains unverified.
-
-[Installation help](HOWTO.md) · [SHA-256 checksums](https://idleminer.app/downloads/v1.9.5/SHA256SUMS.txt) · [Matching source archive](https://idleminer.app/downloads/v1.9.5/Idle-Miner-1.9.5-source.tar.gz)
 
 ## Small app. Useful controls.
 
@@ -68,8 +69,8 @@ Linux builds locally and needs internet for dependencies. The installer may requ
 | **A shared CPU budget** | Running currencies share the configured thread limit. Battery, heat, memory pressure and sustained CPU load can pause or reduce mining; sensor availability varies. |
 | **Timed Boost** | Try 15 or 30 minutes, or 1, 6, 12 or 24 hours. When the timer ends, return to automatic mode. |
 | **Mining Stats** | See recent hashrate, accepted/rejected shares, session start date, elapsed time, hashing time, app uptime, coin price and provider payout progress. |
-| **Your choice at login** | Start at Login opens stopped. A separate, default-off option can start your configured currencies at actual login. |
-| **Updates on your terms** | Review versions and release notes, then choose **Download and Install Now**. Optional Daily or Weekly checks can notify you; installation remains your choice. |
+| **Your choice at login** | On Apple silicon and Linux, choose whether to open the app or also start mining at login. On Intel, use macOS Login Items to open the app with mining stopped. |
+| **Updates on your terms** | Apple silicon and Linux offer optional daily or weekly checks. You choose when to install. On Intel, download the latest Intel DMG and replace the app manually. |
 
 Each running currency needs its own roughly 2 GB RandomX dataset. More currencies need more memory, and the app can wait for sufficient free memory before starting. Idle Miner does not prevent system sleep.
 
@@ -79,7 +80,7 @@ Each running currency needs its own roughly 2 GB RandomX dataset. More currencie
 2. **Open Settings** and paste your chosen currency's public **Receive address**, on its native network. Never enter a password, private key or recovery phrase.
 3. **Choose Start Mining** for one currency or **Start All Mining** for every currency with a valid saved address. Open Mining Stats to see local work and provider reporting.
 
-You can also run the one-thread **Offline Test** for up to 70 seconds without a wallet or pool connection. It checks local hashing and earns nothing.
+Want to try it without a wallet? On a fresh Mac install, choose **₿ → Litecoin (LTC) → Offline Benchmark → 1 thread**. On Linux, choose **1-thread Offline Test**. The test runs locally for up to 70 seconds and earns nothing.
 
 ## A few things worth understanding
 
@@ -120,18 +121,22 @@ For ETH, confirm **Ethereum** as the payout and receiving network. A `0x` addres
 
 On Mac, menu-bar-only is the default. Choose a Dock icon, a menu bar icon or both in Settings. On Linux, choose window/taskbar and tray visibility; a desktop without a usable tray keeps the window available. Keep at least one visibility option enabled.
 
-**Start at Login** alone opens stopped. The separate **Start at Login and Start Mining configured currencies** checkbox is off by default. Enable both to start every valid saved currency at actual login, within the shared CPU and safety limits. Manual openings stay stopped. Turning Start at Login off also clears its mining opt-in.
+**Intel Mac** users on Monterey can open **System Preferences → Users & Groups → Login Items**, click **+** and select Idle Miner in Applications. Mining stays stopped until you start it.
+
+On **Apple silicon and Linux**, **Start at Login** alone opens stopped. The separate **Start at Login and Start Mining configured currencies** checkbox is off by default. Enable both to start every valid saved currency at actual login, within the shared CPU and safety limits. Manual openings stay stopped. Turning Start at Login off also clears its mining opt-in.
 
 </details>
 
 <details>
 <summary><strong>How do updates work?</strong></summary>
 
-Choose **Check for Updates…** to compare your version with the latest release. Release notes stay collapsed when you're current and open for available updates. Choose **Close** or **Download and Install Now**.
+**Intel Macs** use manual updates. Quit Idle Miner, open the new Intel DMG and drag Idle Miner into Applications to replace the old copy. Your settings and wallets stay in your user account. Reopen the app and start the currencies you want.
 
-Authenticated updates replace the app in its existing location and preserve saved wallets and settings. Updates initiated by 1.9.1 or later restore previously enabled currencies, within normal idle and safety limits; manually stopped currencies remain stopped. The older 1.9 updater may reopen stopped for its first transition. On Mac, choosing installation stops mining before downloading; cancelling afterward leaves it stopped.
+On **Apple silicon and Linux**, choose **Check for Updates…** to compare your version with the latest release. Release notes stay collapsed when you're current and open for available updates. Choose **Close** or **Download and Install Now**.
 
-Optional **Daily** or **Weekly** checks run while the app is open and can notify you when an update is available. They are off by default and never install automatically. Version 1.8 and earlier need one manual installation of the current release to gain built-in updates.
+Authenticated updates replace the app in its existing location and preserve saved wallets and settings. Updates initiated by 1.9.1 or later restore previously enabled currencies, within normal idle and safety limits; manually stopped currencies remain stopped. The older 1.9 updater may reopen stopped for its first transition. On Apple silicon, choosing installation stops mining before downloading. Cancelling afterward leaves it stopped.
+
+Optional **Daily** or **Weekly** checks run while the app is open and can notify you when an update is available. They are off by default and never install automatically. On these platforms, version 1.8 and earlier need one manual installation of the current release to gain built-in updates.
 
 </details>
 
@@ -140,6 +145,8 @@ Mining uses electricity and can increase heat and fan activity. Rewards vary wit
 ## Free software, with the source included
 
 Idle Miner is **free and open source under GPL-3.0**. Inspect it, build it, modify it and share it under the license terms. XMRig 6.26.0's corresponding source is included in `Linux/vendor/` and release packages.
+
+The [Intel Mac source](macOS/Intel/) is also included in the **Sources** folder on the Intel DMG. The [Apple silicon and Linux source archive](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-source.tar.gz) is available separately.
 
 [Build from source](BUILDING.md) · [GPL-3.0 license](LICENSE) · [Privacy](PRIVACY.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 

@@ -12,7 +12,6 @@ import AppKit
  var pendingRestart=false
  var ignoreEngineOutput=false
  var lastSettingsData:Data?
- var lastIconText=""
  var sharedMenuStore:SharedMenuStore?
  var profileMenu:NSMenu!
  var unifiedMenu:NSMenu?
@@ -25,7 +24,7 @@ import AppKit
  var sharedCurrencyLevels=[String:String]()
  var sharedIconLevel:String?
  var pendingCurrencyLaunches=[String:(coin:String,until:TimeInterval)]()
- var currencyMenus=[NSMenu]()
+ let currencyMenus=NSHashTable<NSMenu>.weakObjects()
  var profileLaunchHandler:((String,[String])->Void)?
  let dockCheck=NSButton(checkboxWithTitle:"Show Dock icon",target:nil,action:nil)
  let menuBarCheck=NSButton(checkboxWithTitle:"Show menu bar icon",target:nil,action:nil)
@@ -60,7 +59,6 @@ import AppKit
  var rate="—"
  var accepted=0
  var localStats=LocalMiningStats()
- var lastHealthLevel:MiningHealth.Level?
  let statsService=StatsService()
  lazy var builtInUpdater=BuiltInUpdater(app:self)
  var updateBlocksMining:Bool { builtInUpdater.isPreparingToInstall }
@@ -225,7 +223,7 @@ import AppKit
  }
  @objc func startMining() {
   guard !updateBlocksMining else { return }
-  guard !engine.running else { return }
+  guard !enabled,benchmarkDeadline==nil,!engine.running else { return }
   guard Wallet.valid(settings.address,coin:settings.coin) else { showSettings(); formError.stringValue="Paste your public \(settings.coin) Receive address, then save."; return }
   guard coordinator?.claimCoin(settings.coin) != false else { alert("Another Idle Miner instance is already mining \(settings.coin). Stop it or select a different currency.");return }
   sessionClock.begin();pendingRestart=false
@@ -250,7 +248,7 @@ import AppKit
  }
  @objc func startBenchmark(_ sender:NSMenuItem) {
   guard !updateBlocksMining else { return }
-  guard !engine.running else { alert("Stop the current mining session before starting a benchmark."); return }
+  guard !enabled,!pendingRestart,benchmarkDeadline==nil,!engine.running else { alert("Stop the current mining session before starting a benchmark."); return }
   let e=environmentSample()
   guard e.onAC && e.thermal<2 && !e.memoryPressure && !e.sleeping else { alert(Policy.pauseReason(e)); return }
   sessionClock.begin();localStats.reset(); enabled=false; boost=nil; fatalError=nil; accepted=0; rate="—"
@@ -326,7 +324,7 @@ import AppKit
   sharesItem.title="Pool-accepted shares this session: \(localStats.accepted)"
   startItem.isEnabled = !enabled && !engine.running
   if unifiedMenu==nil { statusItem.button?.toolTip="Idle Miner · \(settings.coin) · \(stateItem.title)" }
-  for menu in currencyMenus { for item in menu.items { item.state=item.representedObject as? String==settings.coin ? .on : .off } }
+  for menu in currencyMenus.allObjects { for item in menu.items { item.state=item.representedObject as? String==settings.coin ? .on : .off } }
  }
  func readLine(_ line:String) {
   guard !ignoreEngineOutput else { return }

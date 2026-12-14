@@ -8,6 +8,10 @@ Use Node.js 20 or later and install the pinned Markdown renderer:
 npm install --prefix Deployment
 ```
 
+## Intel download
+
+Keep `Idle-Miner-1.9.6-Intel-Monterey.dmg` and `SHA256SUMS-Intel.txt` together in the complete 1.9.6 release directory. The Intel edition includes its source on the disk image and uses manual updates. Its separate checksum preserves the existing published `SHA256SUMS.txt`, Apple silicon appcast and Linux manifest. The site builder and verifier check the Intel download against the pinned digest. Include the archived 1.9.6 directory with `--previous-release-dir` when staging future releases.
+
 ## Prepare and sign a release
 
 Use `Installers/CURRENT/` for the complete current release set. Before preparing

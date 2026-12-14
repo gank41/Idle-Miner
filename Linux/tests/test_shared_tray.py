@@ -12,6 +12,16 @@ class SharedTrayTests(unittest.TestCase):
     self.assertTrue(x.elect());self.assertFalse(y.elect());inode=x.lease_path.stat().st_ino
     x.close();self.assertTrue(y.elect());self.assertEqual(inode,y.lease_path.stat().st_ino)
    finally:x.close();y.close();a.close();b.close()
+ def test_owner_heartbeat_throttle_and_clock_rollback(self):
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as d:
+   a=Coordinator(d);x=SharedTray(d,a)
+   try:
+    for stamp,expected in ((100,100),(101,100),(102,102),(98,98)):
+     with patch('shared_tray.time.time',return_value=stamp):
+      self.assertTrue(x.elect())
+      self.assertEqual(json.loads((x.directory/'owner.json').read_text())['time'],expected)
+   finally:x.close();a.close()
  def test_freshness_identity_and_private_permissions(self):
   with tempfile.TemporaryDirectory() as d:
    a=Coordinator(d,'BTC');x=SharedTray(d,a)

@@ -1,18 +1,6 @@
 import AppKit
 
 extension MinerApp {
- func applyMiningHealth(_ health:MiningHealth) {
-  let color:NSColor
-  switch health.level { case .working: color = .systemGreen; case .issue: color = .systemRed; case .inactive: color = .systemGray }
-  let icon="₿"
-  if lastHealthLevel != health.level || lastIconText != icon {
-   lastIconText=icon
-   lastHealthLevel=health.level
-   statusItem.button?.attributedTitle=NSAttributedString(string:icon,attributes:[.foregroundColor:color,.font:NSFont.systemFont(ofSize:16,weight:.medium)])
-  }
-  healthItem.title=health.message
-  statusItem.button?.toolTip="Idle Miner · \(stateItem.title)\n\(health.message)"
- }
  @objc func showStatistics() {
   if statsWindow==nil { statsWindow=StatsWindow(target:self,refreshAction:#selector(refreshStatistics),poolAction:#selector(openPool)) }
   statsWindow?.window.title="Idle Miner · \(settings.coin) · Mining Stats"
@@ -36,14 +24,15 @@ extension MinerApp {
   } else { balanceItem.title="Pool balance · \(statsService.poolError==nil ? "checking…" : "unavailable")" }
   let reportingIssue=localStats.offline ? nil : statsService.poolError ?? statsService.priceError ?? (freshPool && pool?.payoutIssue==true ? "Provider reports a payout issue · check Mining Stats" : nil)
   let health=MiningHealth.evaluate(requested:desiredThreads>0,running:engine.running,stopping:engine.isStopping || engine.isChanging,fatalError:fatalError,local:localStats,reportingIssue:reportingIssue)
-  applyMiningHealth(health)
+  healthItem.title=health.message
   let current=engine.running ? localStats.currentRate() : nil
   if benchmarkDeadline==nil {
    rateItem.title=engine.running ? "RandomX: \(current.map{String(format:"%.1f",$0)} ?? "—") H/s → \(coin)" : "Payout currency: \(coin)"
   }
-  menuSummary.update([stateItem,healthItem,rateItem,sharesItem,priceItem,balanceItem].map(\.title))
+  let lines=[stateItem,healthItem,rateItem,sharesItem,priceItem,balanceItem].map(\.title)
+  menuSummary.update(lines)
   let level=health.level == .working ? "working" : health.level == .issue ? "issue" : "inactive"
-  refreshSharedMenu(level:level,lines:[stateItem,healthItem,rateItem,sharesItem,priceItem,balanceItem].map(\.title))
+  refreshSharedMenu(level:level,lines:lines)
   guard let view=statsWindow,view.window.isVisible else { return }
   view.state.stringValue=stateItem.title+"\n"+health.message
   let began=sessionClock.startedDate.map{DateFormatter.localizedString(from:$0,dateStyle:.medium,timeStyle:.medium)} ?? "Not started yet"

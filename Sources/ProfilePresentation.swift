@@ -5,8 +5,9 @@ extension MinerApp {
   let choices=NSMenu(title:"Switch Currency");choices.autoenablesItems=false
   for coin in Settings.coins {
    let item=add(coin,#selector(switchCurrency(_:)),to:choices);item.representedObject=coin
+   item.state=coin==settings.coin ? .on : .off
   }
-  currencyMenus.append(choices)
+  currencyMenus.add(choices)
   let switchItem=NSMenuItem(title:"Switch Currency",action:nil,keyEquivalent:"");switchItem.submenu=choices;menu.addItem(switchItem)
   let others=NSMenu(title:"Open Another Currency");others.autoenablesItems=false
   for coin in Settings.coins { let item=add(coin,#selector(openCurrency(_:)),to:others);item.representedObject=coin }

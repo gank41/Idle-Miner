@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.6 — build 18
+
+Add an Intel Mac edition for macOS 12 Monterey or later with manual updates and support for macOS Login Items. Reduce background disk writes on Mac and Linux. Fix shared menu status and resource use on Mac, protect paused sessions during benchmark requests, and improve Linux power detection. See [release notes](docs/releases/v1.9.6.md).
+
 ## 1.9.5 — build 17
 
 Fix the Linux engine build on Fedora with OpenSSL 4. Installer diagnostics now expand in the Linux update window. See [release notes](docs/releases/v1.9.5.md).

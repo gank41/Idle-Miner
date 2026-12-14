@@ -58,6 +58,22 @@ export async function inspectRelease(directory, version) {
   if (entries.size !== records.size - 1) throw new Error('Unexpected assets in SHA256SUMS.');
   return records;
 }
+// The Intel edition is a separate, manual download. Keep its hash independent
+// of both the signed updates and the already published v1.9.6 checksums.
+export const intelVersion = '1.9.6';
+export async function inspectIntelDownload(directory) {
+  const dmg = `Idle-Miner-${intelVersion}-Intel-Monterey.dmg`;
+  const hash = 'b34f4500bb8c17b1515e47f4e3ce8ea12c0b2859d3d8e9646e9c62b5086c1fa1';
+  const checksum = 'SHA256SUMS-Intel.txt';
+  const expected = hash + '  ' + dmg + '\n';
+  const info = await lstat(join(directory, dmg));
+  if (!info.isFile() || !info.size || info.size >= MAX_ASSET_BYTES ||
+      createHash('sha256').update(await readFile(join(directory, dmg))).digest('hex') !== hash) {
+    throw new Error('Intel DMG does not match the verified Monterey release.');
+  }
+  if (await readFile(join(directory, checksum), 'utf8') !== expected) throw new Error('Invalid Intel checksum file.');
+  return [dmg, checksum];
+}
 export function validateManifest(manifest) {
   validateVersion(manifest.version, manifest.build);
   if (manifest.schemaVersion !== 1 || manifest.releaseNotesURL !== `https://idleminer.app/releases/v${manifest.version}.html`) throw new Error('Invalid release manifest.');

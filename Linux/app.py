@@ -214,7 +214,8 @@ class Window(QMainWindow):
   if t<self.resume_until:desired=0
   requested=desired
   desired=self.coordinator.update(self.settings['coin'],desired,self.settings['idle_threads'],e.cores)
-  if not desired and self.proc is None:self.coordinator.reserve(0)
+  if not desired and self.proc is None and self.coordinator.data['reserved']:
+   self.coordinator.reserve(0)
   self.desired=desired
   if self.proc and not self.stopping and desired!=self.current_threads:
    if desired==0 or (not self.engine_ready and not self.change_deadline and desired<self.current_threads):self.stop_engine()

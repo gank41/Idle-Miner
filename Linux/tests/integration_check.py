@@ -1,6 +1,5 @@
 """Run explicitly on a Fedora desktop; uses a fresh temporary profile and OFFLINE mining only."""
-import os,sys,tempfile,shutil
-from unittest.mock import patch
+import os,sys,tempfile
 from pathlib import Path
 os.environ['IDLE_MINER_STATE']=tempfile.mkdtemp(prefix='idle-miner-verification-')
 ROOT=Path.home()/'.local/share/idle-miner'
@@ -17,17 +16,18 @@ def check(condition,message):
 check(not w.enabled and w.proc is None,'Startup is stopped; no wallet copied')
 check(w.sensors.sample().idle_known,'GNOME Wayland idle time is readable')
 miner.AUTOSTART=Path(os.environ['IDLE_MINER_STATE'])/'autostart/idle-miner.desktop'
-desktop_fixture=Path(os.environ['IDLE_MINER_STATE'])/'test-launcher.desktop';desktop_fixture.write_text('[Desktop Entry]\nType=Application\nName=Idle Miner\nExec=idle-miner\n')
-copy_fixture=shutil.copy2
-with patch.object(miner.shutil,'copy2',side_effect=lambda _source,dest:copy_fixture(desktop_fixture,dest)):w.set_login(True)
+w.set_login(True)
 check(miner.AUTOSTART.exists(),'Start at Login creates desktop entry')
 w.set_login(False);check(not miner.AUTOSTART.exists(),'Start at Login removes only its own entry')
 # Settings validation/UI through actual controls, cancel leaves profile intact.
+# Disabling login mining above persists a preference before this dialog opens.
+settings_file=miner.STATE/'settings.json'
+saved_settings=settings_file.read_bytes()
 def close_dialog():
  d=QApplication.activeModalWidget()
  if d:d.grab().save('/tmp/idle-miner-linux-settings.png');d.reject()
 QTimer.singleShot(400,close_dialog);w.settings_dialog()
-check(not (miner.STATE/'settings.json').exists(),'Cancel Settings preserves saved state')
+check(settings_file.read_bytes()==saved_settings,'Cancel Settings preserves saved state')
 w.benchmark()
 check(w.proc is not None and not w.enabled,'Offline benchmark starts without enabling pool mining')
 phase='startup';deadline=now()+110;original_pid=0;started_reload=0;clock_ready_at=0;reload_times=[]

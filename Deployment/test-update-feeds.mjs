@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash, createPrivateKey, createPublicKey, randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
-import { releaseFiles, publicKey, verifySignature, verifyAppcast, verifyArchives, inspectRelease, validateNotes, validateVersion } from './update-feed-lib.mjs';
+import { inspectIntelDownload, releaseFiles, publicKey, verifySignature, verifyAppcast, verifyArchives, inspectRelease, validateNotes, validateVersion } from './update-feed-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixture = await mkdtemp(join(tmpdir(), 'idleminer-feed-tests-'));
@@ -35,6 +35,16 @@ try {
     return directory;
   }
   const current = await release('1.9'), previous = await release('1.8');
+  // A matching checksum supplied next to the wrong Intel binary must not authorize it.
+  const intel = join(fixture, 'intel');
+  await mkdir(intel);
+  const intelName = 'Idle-Miner-1.9.6-Intel-Monterey.dmg';
+  await assert.rejects(inspectIntelDownload(intel), { code: 'ENOENT' });
+  const other = Buffer.from('different installer');
+  await writeFile(join(intel, intelName), other);
+  await writeFile(join(intel, 'SHA256SUMS-Intel.txt'), createHash('sha256').update(other).digest('hex') + '  ' + intelName + '\n');
+  await assert.rejects(inspectIntelDownload(intel), /Intel DMG/);
+  count += 2;
   const feeds = join(fixture, 'feeds'), notes = join(fixture, 'notes.txt');
   await writeFile(notes, 'Built-in updates.\nWallets remain unchanged: "public" & private.\n');
   const signerArgs = ['--version', '1.9', '--build', '12', '--release-dir', current, '--notes-file', notes, '--output', feeds, '--public-key-file', keyPath, '--test-key-file', seedPath];

@@ -5,6 +5,27 @@ from PySide6.QtCore import QObject,QProcess,Slot
 from PySide6.QtDBus import QDBusConnection,QDBusMessage,QDBus
 from core import Environment,now
 
+def system_on_ac(supplies):
+    batteries=[]
+    external=[]
+    for device in supplies.glob('*'):
+        try:
+            # Wireless keyboards, mice and other accessories can report their
+            # own battery or USB connection independently of the computer.
+            scope=device/'scope'
+            if scope.exists() and scope.read_text().strip()=='Device':
+                continue
+            if (device/'type').read_text().strip()=='Battery':
+                batteries.append((device/'status').read_text().strip())
+            elif (device/'online').exists():
+                external.append((device/'online').read_text().strip()=='1')
+        except OSError:
+            return False
+    if external:
+        return any(external)
+    # A desktop or VM may expose no system power devices at all.
+    return all(status in ('Charging','Full') for status in batteries)
+
 class Sensors(QObject):
     def __init__(self,root):
         super().__init__(); self.idle=False; self.known=False; self.last_total=None; self.busy_ticks=0; self.ceiling=12; self.hot=False; self.cpu=0; self.available_bytes=0
@@ -29,15 +50,7 @@ class Sensors(QObject):
             reply=QDBusConnection.sessionBus().call(msg,QDBus.CallMode.Block,250)
             args=reply.arguments();self.known=reply.type()!=QDBusMessage.MessageType.ErrorMessage and bool(args)
             self.idle=self.known and int(args[0])>=300000
-        batteries=[];power=[]
-        for device in Path('/sys/class/power_supply').glob('*'):
-            try:
-                kind=(device/'type').read_text().strip()
-                if kind=='Battery': batteries.append((device/'status').read_text().strip())
-                elif (device/'online').exists():power.append((device/'online').read_text().strip()=='1')
-            except OSError: pass
-        on_ac=any(power) or bool(batteries and all(x in ('Charging','Full') for x in batteries))
-        if not batteries and not power:on_ac=True # desktop/VM; guest cannot see host battery
+        on_ac=system_on_ac(Path('/sys/class/power_supply'))
         self.temps=[]
         for f in list(Path('/sys/class/thermal').glob('thermal_zone*/temp'))+list(Path('/sys/class/hwmon').glob('hwmon*/temp*_input')):
             try:

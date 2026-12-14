@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectRelease, publicKey, validateManifest, verifySignature, verifyAppcastManifest, verifyArchives } from './update-feed-lib.mjs';
+import { intelVersion, inspectIntelDownload, inspectRelease, publicKey, validateManifest, verifySignature, verifyAppcastManifest, verifyArchives } from './update-feed-lib.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 if (process.argv.length !== 3) throw new Error('Usage: node verify-site.mjs STAGING_DIRECTORY');
 const stage = resolve(process.argv[2]);
@@ -17,4 +17,5 @@ const appcast = await readFile(join(stage, 'updates/appcast.xml'));
 if (appcast.length > 65536) throw new Error('Oversized appcast.');
 verifyAppcastManifest(appcast, key, manifest);
 if (manifest.build > 11) await inspectRelease(join(stage, 'downloads/v1.8'), '1.8');
+if (manifest.build >= 18) await inspectIntelDownload(join(stage, 'downloads', 'v' + intelVersion));
 console.log(`Verified signed staging: ${manifest.version} (build ${manifest.build}).`);

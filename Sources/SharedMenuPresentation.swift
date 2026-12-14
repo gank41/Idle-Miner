@@ -18,7 +18,13 @@ extension MinerApp {
  }
  func refreshSharedMenu(level:String,lines:[String]) {
   if sharedMenuStore==nil { sharedMenuStore=try? SharedMenuStore(base:baseFolder,profile:profileName) }
-  guard let store=sharedMenuStore else { statusItem.menu=profileMenu;statusItem.isVisible=settings.showMenuBar;return }
+  guard let store=sharedMenuStore else {
+   statusItem.menu=profileMenu
+   statusItem.isVisible=settings.showMenuBar
+   setStatusIcon(level)
+   statusItem.button?.toolTip="Idle Miner · "+lines.prefix(2).joined(separator:" · ")
+   return
+  }
   guard !quitting else { statusItem.isVisible=false;store.releaseOwnership();return }
   try? store.publish(coin:settings.coin,level:level,enabled:enabled,lines:lines)
   guard settings.showMenuBar else { statusItem.isVisible=false;store.releaseOwnership();return }
@@ -54,13 +60,17 @@ extension MinerApp {
    if peer?.profile != profileName { sharedRemoteSummaries[coin]?.update(peer?.lines ?? ["Not running or status unavailable","Open this currency to configure or start mining.","Payout currency: \(coin)","No session work","Price unavailable","Pool balance unavailable"]) }
   }
   let overall=selected.values.contains{$0.level=="issue"} ? "issue" : selected.values.contains{$0.level=="working"} ? "working" : "inactive"
-  if sharedIconLevel != overall {
-   sharedIconLevel=overall
-   statusItem.button?.attributedTitle=NSAttributedString(string:"₿",attributes:[.foregroundColor:menuColor(overall),.font:NSFont.systemFont(ofSize:16,weight:.medium)])
-  }
+  setStatusIcon(overall)
   statusItem.button?.toolTip="Idle Miner · \(selected.count) currency instance\(selected.count==1 ? "":"s") · open for per-currency status"
   rootLoginItem?.state=loginItem.state
   rootUpdateItem?.title=builtInUpdater.menuTitle
+ }
+ // Only the menu owner renders the combined status. A local pause must
+ // never overwrite another currency's error or working indicator.
+ private func setStatusIcon(_ level:String) {
+  guard sharedIconLevel != level else { return }
+  sharedIconLevel=level
+  statusItem.button?.attributedTitle=NSAttributedString(string:"₿",attributes:[.foregroundColor:menuColor(level),.font:NSFont.systemFont(ofSize:16,weight:.medium)])
  }
  func menuColor(_ level:String)->NSColor { level=="working" ? .systemGreen : level=="issue" ? .systemRed : .systemGray }
  func currencyName(_ coin:String)->String { ["BTC":"Bitcoin (BTC)","LTC":"Litecoin (LTC)","DOGE":"Dogecoin (DOGE)","ETH":"Ethereum (ETH)"][coin] ?? coin }

@@ -1,5 +1,9 @@
 # Building Idle Miner
 
+## Intel Mac
+
+The [Intel Mac disk image](https://idleminer.app/#intel) includes its own **Sources** folder for macOS 12 Monterey or later. Copy that folder to a writable location and follow its README to build and test the Intel edition. This edition uses manual updates and macOS Login Items.
+
 ## Apple Silicon Mac
 
 Use an Apple Silicon Mac with macOS 14 or later and the Xcode command-line tools.

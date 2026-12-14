@@ -69,6 +69,16 @@ class Coordinator:
                             except (OSError,ValueError):peers.append(dict(profile=profile,coin='',request=0,reserved=12,budget=1,cores=1,order=0))
                         else:path.unlink(missing_ok=True)
         return peers
+    def _publish_reservation(self):
+        # Called under the quota lock. This record has no heartbeat, so a
+        # steady allocation only needs a write if the file needs repair.
+        try:
+            if json.loads(self.meta.read_text()) == self.data:
+                return
+        except (OSError,ValueError):
+            pass
+        atomic(self.meta,self.data)
+
     def update(self,coin,request,budget,cores):
         with transaction(self.tx):
             peers=self._peers();self.data.update(coin=coin,request=max(0,request),budget=budget,cores=cores)
@@ -89,9 +99,12 @@ class Coordinator:
             grant=min(target,free)
             # Reserve increases atomically before launching/reloading; release decreases only on READY/reap.
             self.data['reserved']=max(self.data['reserved'],grant)
-            atomic(self.meta,self.data);return grant
+            self._publish_reservation()
+            return grant
     def reserve(self,n):
-        with transaction(self.tx):self.data['reserved']=n;atomic(self.meta,self.data)
+        with transaction(self.tx):
+            self.data['reserved']=n
+            self._publish_reservation()
     def request_focus(self,coin=None):
         data={'time':time.time()}
         if coin in COINS:data['coin']=coin

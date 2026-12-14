@@ -25,6 +25,18 @@ import Darwin
   expect(SessionClock.duration(90061)=="1d 1h 1m 1s","multi-day duration")
   let a=try ProfileCoordinator(base:folder,profile:"default")
   expect((try? ProfileCoordinator(base:folder,profile:"default"))==nil,"duplicate profile is locked")
+  let record=folder.appendingPathComponent("Coordination/instance-default.json")
+  let original=try FileHandle(forReadingFrom:record)
+  defer { try? original.close() }
+  let inode=try FileManager.default.attributesOfItem(atPath:record.path)[.systemFileNumber] as! NSNumber
+  for _ in 0..<60 { _=try a.quota(requested:0,actual:0,budget:4,cores:8) }
+  expect(try FileManager.default.attributesOfItem(atPath:record.path)[.systemFileNumber] as? NSNumber == inode,"Stable reservations should not replace the file")
+  try Data("bad".utf8).write(to:record)
+  _=try a.quota(requested:0,actual:0,budget:4,cores:8)
+  expect(ProfileCoordinator.existingPID(base:folder,profile:"default")==getpid(),"Corrupted reservation is repaired")
+  try FileManager.default.removeItem(at:record)
+  _=try a.quota(requested:0,actual:0,budget:4,cores:8)
+  expect(ProfileCoordinator.existingPID(base:folder,profile:"default")==getpid(),"Missing reservation is restored")
   let b=try ProfileCoordinator(base:folder,profile:"DOGE")
   expect(a.claimCoin("BTC"),"first currency available");expect(!b.claimCoin("BTC"),"currency cannot mine twice")
   expect(b.claimCoin("DOGE"),"separate currency allowed")

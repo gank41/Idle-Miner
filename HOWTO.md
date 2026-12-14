@@ -6,31 +6,34 @@ A public **Receive address** tells the provider where to send a payout. Idle Min
 
 ## Download
 
-Get the current packages from the [Idle Miner website](https://idleminer.app/#downloads). For version **1.9.5 (build 17)**, choose:
+Get the current packages from the [Idle Miner website](https://idleminer.app/#downloads). For version **1.9.6 (build 18)**, choose:
 
 | Computer | Download |
 | --- | --- |
-| Apple Silicon Mac, macOS 14 or later | `Idle-Miner-1.9.5-macOS.dmg` |
-| Supported 64-bit ARM or x86 Linux desktop | `Idle-Miner-1.9.5-Linux.tar.gz` |
+| Apple silicon Mac, macOS 14 Sonoma or later | [Idle-Miner-1.9.6-macOS.dmg](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-macOS.dmg) |
+| Intel Mac, macOS 12 Monterey or later | [Idle-Miner-1.9.6-Intel-Monterey.dmg](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Intel-Monterey.dmg) |
+| Supported 64-bit ARM or x86 Linux desktop | [Idle-Miner-1.9.6-Linux.tar.gz](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Linux.tar.gz) |
 
-The Linux download is a source installer that builds the engine on your computer. It needs Python/PySide6, Qt 6, KDE Frameworks 6 development packages, and compiler dependencies from your distribution repositories. Fedora, Fedora Asahi, and recent Ubuntu/Debian-family systems are supported by the installer; older releases may lack the required packages. Native Asahi operation has not been verified. See the [release notes](docs/releases/v1.9.5.md) for testing details.
+The Linux download is a source installer that builds the engine on your computer. It needs Python/PySide6, Qt 6, KDE Frameworks 6 development packages, and compiler dependencies from your distribution repositories. Fedora, Fedora Asahi, and recent Ubuntu/Debian-family systems are supported by the installer; older releases may lack the required packages. Native Asahi operation has not been verified. See the [release notes](docs/releases/v1.9.6.md) for testing details.
 
 ## Install on a Mac
 
-1. If updating, select **Stop** and **Quit** in **every** Idle Miner currency instance before replacing the app.
-2. Open `Idle-Miner-1.9.5-macOS.dmg`.
-3. Drag **Idle Miner** into **Applications**. Replace the previous copy if updating.
-4. Eject the mounted disk and open **Idle Miner** from Applications.
+Open the Apple menu and choose [About This Mac](https://support.apple.com/en-us/116943). If you see **Chip**, download the Apple silicon DMG. If you see **Processor** with an Intel name, download the Intel DMG.
 
-Existing wallets and settings remain in your user account. The app normally opens stopped. Open any additional currency instances again and start them when ready.
+1. If you’re replacing an earlier copy, choose **Quit Idle Miner** from the ₿ menu first.
+2. Open the downloaded DMG and drag **Idle Miner** to **Applications**.
+3. Eject the disk image, then open **Idle Miner** from Applications.
+4. Look for **₿** in the menu bar. The Dock icon is off by default. Click **₿ → Settings** to add your public Receive address.
 
-This Mac release is **Developer ID signed** with hardened runtime. Check the [1.9.5 release notes](docs/releases/v1.9.5.md) for Apple notarization status; Developer ID signing by itself does not mean Apple has notarized the download. If macOS blocks first launch, only proceed if you trust the source and downloaded app. After trying to open it, Apple's documented process is **System Settings → Privacy & Security → Open Anyway**, then confirm **Open** if available. Read [Apple's instructions and warnings](https://support.apple.com/en-us/102445) first. A warning that the app is damaged or will harm your computer requires investigation before opening it.
+On first launch, mining stays off until you choose **Start Mining** in a currency’s submenu or **Start All Mining** in the main menu. To test without a wallet on a fresh install, choose **₿ → Litecoin (LTC) → Offline Benchmark → 1 thread**. You can watch the hashrate in **Mining Stats**. The benchmark stops after 70 seconds and earns nothing.
+
+If macOS displays a warning, review [Apple’s guidance](https://support.apple.com/en-us/102445) before continuing. If it says the app is damaged or will harm your computer, stop and investigate.
 
 ## Install on Linux
 
 1. If updating, stop mining and quit **all** Idle Miner windows/profiles.
-2. Extract `Idle-Miner-1.9.5-Linux.tar.gz`.
-3. Open Terminal in the extracted `Idle-Miner-1.9.5-Linux` folder.
+2. Extract `Idle-Miner-1.9.6-Linux.tar.gz`.
+3. Open Terminal in the extracted `Idle-Miner-1.9.6-Linux` folder.
 4. Run:
 
    ```sh
@@ -68,7 +71,7 @@ unMineable lists Ethereum as its default ETH payout network. Before mining, open
 | **Stop** | Ends the session and cancels a timed Boost. |
 | **Boost** | Temporarily uses the shared configured CPU limit for 15/30 minutes or 1/6/12/24 hours, then returns to automatic mode. Safety checks still apply. |
 | **End Boost** | Returns to automatic mode before the timer expires. |
-| **Offline Test** | Runs a short local one-thread test without connecting to a mining pool or earning rewards. |
+| **Offline Benchmark** (Mac) or **Offline Test** (Linux) | Runs a short local test without connecting to a mining pool or earning rewards. |
 
 Battery, heat, memory pressure, sustained CPU load, and system sleep can pause or reduce work. Idle Miner does not change sleep settings or keep the computer awake. Display sleep is different from system sleep: mining can continue while the display is off if the system remains awake. In a VM, guest activity and available sensors may not reflect the host; use modest CPU/RAM allocations and stop if responsiveness suffers.
 
@@ -107,15 +110,19 @@ On Mac, Settings lets you show a Dock icon, a menu bar icon, or both. The menu b
 
 On Linux, these options control the main window/taskbar and tray presence. Currency instances share one tray icon with controls for each currency. A desktop without a usable tray keeps the main window accessible. Closing hides the window only when a usable visible tray remains; otherwise it quits and stops mining. GNOME tray support depends on the desktop setup.
 
-**Start at Login** alone opens the default instance stopped. Directly beneath it, **Start at Login and Start Mining configured currencies** is a separate opt-in checkbox, off by default. When both are enabled, an actual login launch opens a profile and starts automatic mining for each valid saved BTC, LTC, DOGE, and ETH address. Currencies without a saved address are skipped. Invalid or unreadable settings require attention before automatic startup. It does not create wallets or copy an address into another currency.
+**Intel Mac.** On Monterey, open **System Preferences → Users & Groups**, select your account and open **Login Items**. Click **+** and add **Idle Miner** from Applications. The app opens with mining stopped.
+
+On **Apple silicon and Linux**, **Start at Login** alone opens the default instance stopped. Directly beneath it, **Start at Login and Start Mining configured currencies** is a separate opt-in checkbox, off by default. When both are enabled, an actual login launch opens a profile and starts automatic mining for each valid saved BTC, LTC, DOGE, and ETH address. Currencies without a saved address are skipped. Invalid or unreadable settings require attention before automatic startup. It does not create wallets or copy an address into another currency.
 
 All started profiles share your configured CPU limit and retain the usual safety checks. Each active engine can require its own roughly 2 GB dataset, so enabling several currencies increases memory, electricity, and heat use after login. Manual app openings remain stopped. Turning off **Start at Login** clears and disables the mining checkbox. You can still select **Start Mining** explicitly whenever ready.
 
 ## Check for updates
 
-Choose **Check for Updates…** from the app menu. Checks are manual unless you enable **Automatically check for updates** in Settings. Choose **Daily** or **Weekly**; this works while Idle Miner is open. macOS may ask permission for notifications after you opt in. Notifications follow your system settings; the menu also indicates an available update. Checking never pauses mining or downloads an installer. The update window shows your installed version, the latest version, and release notes inside the app. Choose **Close** to keep using your current version, or **Download and Install Now** to install the offered update. Neither checks nor downloads send wallet addresses, balances, logs, or settings.
+**Intel Mac.** Updates are manual. Download the latest [Intel Mac DMG](https://idleminer.app/#intel), quit Idle Miner and repeat the [Mac installation steps](#install-on-a-mac). Your settings and saved wallets remain in your user account. Start mining again when you’re ready.
 
-Mac uses Sparkle to verify the signed update feed. Choosing **Download and Install Now** authorizes interruption: before downloading, the updater stops matching currency instances and waits for their mining engines, keeping those engines stopped throughout the update. It verifies the downloaded disk image before extraction, replaces that actual app location, and restores the previous currency states after relaunch. Choosing **Close** before installation leaves mining unchanged; canceling after choosing installation leaves mining stopped. If the app location needs administrator access, macOS may show Sparkle's standard authorization prompt. Canceling authorization leaves your installed copy in place. You do not need to move an existing copy to Applications to update it.
+**Apple silicon and Linux.** Choose **Check for Updates…** from the app menu. Checks are manual unless you enable **Automatically check for updates** in Settings. Choose **Daily** or **Weekly**; this works while Idle Miner is open. macOS may ask permission for notifications after you opt in. Notifications follow your system settings; the menu also indicates an available update. Checking never pauses mining or downloads an installer. The update window shows your installed version, the latest version, and release notes inside the app. Choose **Close** to keep using your current version, or **Download and Install Now** to install the offered update. Neither checks nor downloads send wallet addresses, balances, logs, or settings.
+
+The Apple silicon edition uses Sparkle to verify the signed update feed. Choosing **Download and Install Now** authorizes interruption: before downloading, the updater stops matching currency instances and waits for their mining engines, keeping those engines stopped throughout the update. It verifies the downloaded disk image before extraction, replaces that actual app location, and restores the previous currency states after relaunch. Choosing **Close** before installation leaves mining unchanged; canceling after choosing installation leaves mining stopped. If the app location needs administrator access, macOS may show Sparkle's standard authorization prompt. Canceling authorization leaves your installed copy in place. You do not need to move an existing copy to Applications to update it.
 
 Linux verifies the signed manifest and archive, then builds and checks the replacement in a staging directory before stopping your current instances. Installation replaces the existing application directory and keeps your existing launcher. A failed replacement restores the previous directory. The updater never runs a hidden sudo command; if dependencies or directory permissions prevent the update, it explains the problem and leaves the existing copy available. Resolve missing distribution dependencies through your normal package manager, or use the manual installer steps above. After a successful update, previously enabled currencies resume under the normal automatic and safety settings; manually stopped currencies stay stopped.
 
@@ -132,17 +139,19 @@ Updates preserve the settings stored outside the app:
 
 Quit every instance before backing up or changing these files. Settings, configuration, and logs can contain your public wallet addresses; do not post them unredacted.
 
-To remove the app, first turn off **Start at Login** and quit every instance. On Mac, remove Idle Miner from Applications; keep or remove its Application Support folder separately. On Linux, the installed app is in `~/.local/share/idle-miner`, its launcher is `~/.local/bin/idle-miner`, and its desktop entry is `~/.local/share/applications/idle-miner.desktop`. Keep or remove the settings directory separately. Do not delete coordination locks while any instance is running.
+To remove the app, first turn off **Start at Login** or remove Idle Miner from macOS Login Items, then quit every instance. On Mac, remove Idle Miner from Applications; keep or remove its Application Support folder separately. On Linux, the installed app is in `~/.local/share/idle-miner`, its launcher is `~/.local/bin/idle-miner`, and its desktop entry is `~/.local/share/applications/idle-miner.desktop`. Keep or remove the settings directory separately. Do not delete coordination locks while any instance is running.
 
 For problems, include your OS, app version, and a description in a [GitHub issue](https://github.com/gank41/Idle-Miner/issues). Redact public addresses and other personal information from logs and screenshots first.
 
-### A simple update check
+### Checking for updates on Apple silicon and Linux
 
 When Idle Miner is current, Check for Updates shows the installed/latest versions and a short up-to-date message. Click **Release Notes** to expand or hide the optional changes. If a newer update is available, the changes open automatically with **Download and Install Now**.
 
 ## Mining after an update
 
-Starting with 1.9.1, a successful built-in update restores the currencies that were enabled beforehand. This includes automatic mining temporarily paused for activity, battery, temperature or memory. All thread limits and safety checks still apply. Currencies you manually stopped stay stopped. Boost timers and offline benchmarks are not restored.
+On Intel Macs, manually reopen the app and start the currencies you want to run.
+
+On Apple silicon and Linux, a successful built-in update from version 1.9.1 or later restores the currencies that were enabled beforehand. This includes automatic mining temporarily paused for activity, battery, temperature or memory. All thread limits and safety checks still apply. Currencies you manually stopped stay stopped. Boost timers and offline benchmarks are not restored.
 
 Start at Login and its mining checkbox continue to control actual sign-ins. Opening the app normally still opens stopped. An update restart restores only the saved pre-update states, without enabling additional stopped currencies because the login checkbox is on.
 

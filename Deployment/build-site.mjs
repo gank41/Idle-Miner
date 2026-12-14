@@ -2,7 +2,7 @@
 import { readFile, writeFile, mkdir, copyFile, readdir, stat } from 'node:fs/promises';
 import { resolve, dirname, basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { inspectRelease, publicKey, validateManifest, verifySignature, verifyAppcastManifest, verifyArchives, externalOutput } from './update-feed-lib.mjs';
+import { intelVersion, inspectIntelDownload, inspectRelease, publicKey, validateManifest, verifySignature, verifyAppcastManifest, verifyArchives, externalOutput } from './update-feed-lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -94,10 +94,18 @@ for (const file of releaseFiles) {
   const htmlName = file.replace(/\.md$/, '.html');
   await writeFile(join(output, 'releases', htmlName), frame('Release ' + basename(file, '.md'), rewriteLinks(marked.parse(content)), '/releases/' + htmlName));
 }
-await writeFile(join(output, 'releases/index.html'), frame('Release notes', '<h1>Release notes</h1><ul>' + releaseFiles.map(file => `<li><a href="/releases/${file.replace(/\.md$/, '.html')}">${esc(basename(file, '.md'))}</a></li>`).join('') + `</ul><p><a href="/downloads/v${version}/SHA256SUMS.txt">Current release SHA-256 checksums</a></p>`, '/releases/'));
+await writeFile(join(output, 'releases/index.html'), frame('Release notes', '<h1>Release notes</h1><ul>' + releaseFiles.map(file => `<li><a href="/releases/${file.replace(/\.md$/, '.html')}">${esc(basename(file, '.md'))}</a></li>`).join('') + `</ul><p><a href="/downloads/v${version}/SHA256SUMS.txt">Current release SHA-256 checksums</a></p>${manifest.build >= 18 ? `<p><a href="/downloads/v${intelVersion}/SHA256SUMS-Intel.txt">Intel Mac ${intelVersion} SHA-256 checksum</a></p>` : ''}`, '/releases/'));
 for (const name of records.keys()) await copy(join(releaseDir, name), join(output, 'downloads', 'v' + version, name));
 for (const [oldVersion, { directory, records: oldRecords }] of previousReleases) {
   for (const name of oldRecords.keys()) await copy(join(directory, name), join(output, 'downloads', 'v' + oldVersion, name));
+}
+// Keep the Intel DMG downloadable when a later release moves 1.9.6 to the archive.
+if (manifest.build >= 18) {
+  const directory = version === intelVersion ? releaseDir : previousReleases.get(intelVersion)?.directory;
+  if (!directory) throw new Error(`Supply the archived v${intelVersion} release for the Intel Mac download.`);
+  for (const name of await inspectIntelDownload(directory)) {
+    await copy(join(directory, name), join(output, 'downloads', 'v' + intelVersion, name));
+  }
 }
 await mkdir(join(output, 'updates'));
 await writeFile(join(output, 'updates/stable.json'), manifestBytes);

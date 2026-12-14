@@ -75,12 +75,16 @@ class SharedTray:
   self.lease_path=self.directory/'owner.lock';fd=os.open(self.lease_path,os.O_RDWR|os.O_CREAT|getattr(os,'O_NOFOLLOW',0),0o600)
   if os.fstat(fd).st_uid!=os.getuid():os.close(fd);raise ValueError('Unsafe tray lease')
   os.fchmod(fd,0o600);self.lease=os.fdopen(fd,'a');self.owner=False;self.closed=False
+  self.last_heartbeat=None
  def elect(self):
   if self.closed:return False
   if not self.owner:
    try:fcntl.flock(self.lease,fcntl.LOCK_EX|fcntl.LOCK_NB);self.owner=True
    except BlockingIOError:return False
-  write_json(self.directory/'owner.json',dict(pid=os.getpid(),profile=self.profile,nonce=self.nonce,time=time.time()))
+  stamp=time.time()
+  if self.last_heartbeat is None or not 0<=stamp-self.last_heartbeat<FRESH_SECONDS/3:
+   write_json(self.directory/'owner.json',dict(pid=os.getpid(),profile=self.profile,nonce=self.nonce,time=stamp))
+   self.last_heartbeat=stamp
   return True
  def owner_available(self):
   if self.owner:return True

@@ -6,15 +6,15 @@ A public **Receive address** tells the provider where to send a payout. Idle Min
 
 ## Download
 
-Get the current packages from the [Idle Miner website](https://idleminer.app/#downloads). Choose the correct edition of **1.9.6**. Intel Macs use build 19. Apple silicon Macs and Linux use build 18.
+Get the current packages from the [Idle Miner website](https://idleminer.app/#downloads). Choose the correct edition of **1.9.7 (build 20)**.
 
 | Computer | Download |
 | --- | --- |
-| Apple silicon Mac, macOS 14 Sonoma or later | [Idle-Miner-1.9.6-macOS.dmg](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-macOS.dmg) |
-| Intel Mac, macOS 12 Monterey or later | [Idle-Miner-1.9.6-Intel-Monterey-b19.dmg](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Intel-Monterey-b19.dmg) |
-| Supported 64-bit ARM or x86 Linux desktop | [Idle-Miner-1.9.6-Linux.tar.gz](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Linux.tar.gz) |
+| Apple silicon Mac, macOS 14 Sonoma or later | [Idle-Miner-1.9.7-macOS.dmg](https://idleminer.app/downloads/v1.9.7/Idle-Miner-1.9.7-macOS.dmg) |
+| Intel Mac, macOS 12 Monterey or later | [Idle-Miner-1.9.7-Intel-Monterey-b20.dmg](https://idleminer.app/downloads/v1.9.7/Idle-Miner-1.9.7-Intel-Monterey-b20.dmg) |
+| Supported 64-bit ARM or x86 Linux desktop | [Idle-Miner-1.9.7-Linux.tar.gz](https://idleminer.app/downloads/v1.9.7/Idle-Miner-1.9.7-Linux.tar.gz) |
 
-The Linux download is a source installer that builds the engine on your computer. It needs Python/PySide6, Qt 6, KDE Frameworks 6 development packages, and compiler dependencies from your distribution repositories. Fedora, Fedora Asahi, and recent Ubuntu/Debian-family systems are supported by the installer; older releases may lack the required packages. Native Asahi operation has not been verified. See the [release notes](docs/releases/v1.9.6.md) for testing details.
+The Linux download is a source installer that builds the engine on your computer. It needs Python/PySide6, Qt 6, KDE Frameworks 6 development packages, and compiler dependencies from your distribution repositories. Fedora, Fedora Asahi, and recent Ubuntu/Debian-family systems are supported by the installer; older releases may lack the required packages. Native Asahi operation has not been verified. See the [release notes](docs/releases/v1.9.7.md) for testing details.
 
 ## Install on a Mac
 
@@ -32,8 +32,8 @@ If macOS displays a warning, review [Apple’s guidance](https://support.apple.c
 ## Install on Linux
 
 1. If updating, stop mining and quit **all** Idle Miner windows/profiles.
-2. Extract `Idle-Miner-1.9.6-Linux.tar.gz`.
-3. Open Terminal in the extracted `Idle-Miner-1.9.6-Linux` folder.
+2. Extract `Idle-Miner-1.9.7-Linux.tar.gz`.
+3. Open Terminal in the extracted `Idle-Miner-1.9.7-Linux` folder.
 4. Run:
 
    ```sh
@@ -118,9 +118,13 @@ All started profiles share your configured CPU limit and retain the usual safety
 
 ## Check for updates
 
-**Intel Mac build 18 only.** Install build 19 manually once to get the built-in updater. Download the latest [Intel Mac DMG](https://idleminer.app/#intel), quit Idle Miner and repeat the [Mac installation steps](#install-on-a-mac). Your settings and saved wallets remain in your user account. Start mining again when you’re ready.
+**Updating from 1.9.6?** To keep everything stopped, choose **Stop All Mining** before you begin the download. On Mac, wait for installation to finish before opening another currency. If an older Dock-only copy has no update command, first enable the menu bar icon in Settings.
+
+**Intel Mac build 18 only.** Install build 20 manually once to get the built-in updater. Download the latest [Intel Mac DMG](https://idleminer.app/#intel), quit Idle Miner and repeat the [Mac installation steps](#install-on-a-mac). Your settings and saved wallets remain in your user account. Start mining again when you’re ready.
 
 **Intel build 19 or later, Apple silicon and Linux.** Choose **Check for Updates…** from the app menu. Checks are manual unless you enable **Automatically check for updates** in Settings. Choose **Daily** or **Weekly**; this works while Idle Miner is open. macOS may ask permission for notifications after you opt in. Notifications follow your system settings; the menu also indicates an available update. Checking never pauses mining or downloads an installer. The update window shows your installed version, the latest version, and release notes inside the app. Choose **Close** to keep using your current version, or **Download and Install Now** to install the offered update. Neither checks nor downloads send wallet addresses, balances, logs, or settings.
+
+Starting in 1.9.7, you can also check for updates from the Idle Miner app menu or by right-clicking the Dock icon. Each Mac edition tracks available releases and check times separately. Wait until the update finishes to open a closed currency’s Stats or Settings.
 
 Each Mac edition uses Sparkle to verify a separate signed feed for its processor. The Intel edition accepts only Intel downloads. Choosing **Download and Install Now** authorizes interruption: before downloading, the updater stops matching currency instances and waits for their mining engines, keeping those engines stopped throughout the update. It verifies the downloaded disk image before extraction, replaces that actual app location, and restores the previous currency states after relaunch. Choosing **Close** before installation leaves mining unchanged; canceling after choosing installation leaves mining stopped. If the app location needs administrator access, macOS may show Sparkle's standard authorization prompt. Canceling authorization leaves your installed copy in place. You do not need to move an existing copy to Applications to update it.
 
@@ -151,7 +155,7 @@ When Idle Miner is current, Check for Updates shows the installed/latest version
 
 After the one-time manual upgrade from Intel build 18, reopen the app and start the currencies you want to run.
 
-On Intel starting with build 19, and on Apple silicon and Linux starting with version 1.9.1, a successful in-app update restores the currencies that were enabled beforehand. This includes automatic mining temporarily paused for activity, battery, temperature or memory. All thread limits and safety checks still apply. Currencies you manually stopped stay stopped. Boost timers and offline benchmarks are not restored.
+On Intel starting with build 19, and on Apple silicon and Linux starting with version 1.9.1, a successful in-app update restores the currencies that were enabled beforehand. This includes automatic mining temporarily paused for activity, battery, temperature or memory. All thread limits and safety checks still apply. Currencies you manually stopped stay stopped. When updating from 1.9.7 or later, **Stop All Mining** also cancels pending restarts, including currencies still reopening. Boost timers and offline benchmarks are not restored.
 
 On Intel, macOS Login Items opens the app with mining stopped. On Apple silicon and Linux, Start at Login and its mining checkbox control actual sign-ins. Opening the app normally still opens stopped. An update restart restores only the saved pre-update states, without enabling additional stopped currencies because the login checkbox is on.
 

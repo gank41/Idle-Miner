@@ -20,7 +20,7 @@ Set the Intel marketing version and build in `macOS/Intel/edition/macOS/Info.pli
 node Deployment/create-intel-feed.mjs /path/to/intel-release /path/to/intel-notes.txt
 ```
 
-The signer uses the existing Idle Miner signing account. Keep the final DMG, `SHA256SUMS-Intel-bBUILD.txt` and signed `intel-appcast.xml` with the matching release. Preserve old downloads. The site build checks the signed XML, exact Intel file name, length, signature and checksum, then copies the signed feed unchanged to `/updates/intel-appcast.xml`. Use the existing signed Apple silicon and Linux feeds for Intel-only releases.
+The signer uses the existing Idle Miner signing account. Keep the final DMG, `SHA256SUMS-Intel-bBUILD.txt` and signed `intel-appcast.xml` with the matching release. When promoting a new Intel build, add the outgoing version, build and published SHA-256 digest to `intelArchives` in `intel-feed.mjs`. Keep its DMG and checksum in a standard release directory or pass a separate `--intel-release-dir PATH` for each Intel-only directory. Include each numbered DMG exactly once. The site build requires every archived pair and publishes only the current Intel feed. The site build checks the signed XML, exact Intel file name, length, signature and checksum, then copies the signed feed unchanged to `/updates/intel-appcast.xml`. Use the existing signed Apple silicon and Linux feeds for Intel-only releases.
 
 ## Prepare and sign a release
 

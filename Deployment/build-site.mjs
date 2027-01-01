@@ -4,23 +4,24 @@ import { resolve, dirname, basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { intelVersion, inspectIntelDownload, inspectRelease, publicKey, validateManifest, verifySignature, verifyAppcastManifest, verifyArchives, externalOutput } from './update-feed-lib.mjs';
 
-import { intelNames, intelRelease, verifyIntelUpdate } from './intel-feed.mjs';
+import { intelNames, intelRelease, stageIntelUpdates } from './intel-feed.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 const { marked } = await import(process.env.IDLE_MINER_MARKED_MODULE ? pathToFileURL(process.env.IDLE_MINER_MARKED_MODULE).href : 'marked');
-const options = {}, previousDirectories = [];
-const allowed = new Set(['--release-dir', '--manifest', '--output', '--previous-release-dir', '--public-key-file']);
+const options = {}, previousDirectories = [], intelDirectories = [];
+const allowed = new Set(['--release-dir', '--manifest', '--output', '--previous-release-dir', '--intel-release-dir', '--public-key-file']);
 for (let i = 2; i < process.argv.length; i += 2) {
   const flag = process.argv[i], value = process.argv[i + 1];
   if (!allowed.has(flag) || !value) throw new Error(`Invalid option: ${flag}`);
   if (flag === '--previous-release-dir') previousDirectories.push(resolve(value));
+  else if (flag === '--intel-release-dir') intelDirectories.push(resolve(value));
   else { if (options[flag]) throw new Error(`Duplicate option: ${flag}`); options[flag] = value; }
 }
 if (!options['--release-dir'] || !options['--manifest'] || !options['--output']) {
   throw new Error('Usage: node build-site.mjs --release-dir PATH --manifest PATH --previous-release-dir PATH --output NEW_DIRECTORY');
 }
 const releaseDir = resolve(options['--release-dir']);
-const output = await externalOutput(options['--output'], [root, releaseDir, ...previousDirectories]);
+const output = await externalOutput(options['--output'], [root, releaseDir, ...previousDirectories, ...intelDirectories]);
 const manifestPath = resolve(options['--manifest']);
 const manifestBytes = await readFile(manifestPath);
 if (manifestBytes.length > 65536) throw new Error('Oversized release manifest.');
@@ -68,7 +69,7 @@ renderer.heading = function ({ tokens, depth }) {
 };
 marked.use({ renderer });
 function frame(title, content, path) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b172a"><title>${esc(title)} — Idle Miner</title><link rel="canonical" href="https://idleminer.app${path}"><link rel="icon" href="/favicon.ico?v=20261101" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=20261101"><link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=20261101"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261101"><link rel="stylesheet" href="/site.css"><style>.document{max-width:900px;padding:48px 24px 80px}.document h1{font-size:clamp(2rem,5vw,3rem);line-height:1.15;margin:0 0 1.2em}.document h2{font-size:1.5rem;margin:2em 0 .65em}.document p,.document ul,.document ol,.document table,.document pre{margin:1em 0}.document li{margin:.45em 0}.document a{text-decoration:underline;color:#9ecaff}.document table{display:block;overflow-x:auto;border-collapse:collapse}.document th,.document td{padding:.7em;border:1px solid #62718b;vertical-align:top}.document pre{overflow:auto;padding:1em;background:#14243b;white-space:pre-wrap}.document code{overflow-wrap:anywhere;white-space:normal}.document pre code{white-space:pre-wrap}.document nav{margin-bottom:2.5em;display:flex;gap:1.5em;flex-wrap:wrap}</style></head><body><main class="document wrap"><nav aria-label="Page navigation"><a href="/">Idle Miner</a><a href="/guide.html">Guide</a><a href="/#downloads">Downloads</a><a href="/releases/">Release notes</a><a href="https://github.com/gank41/Idle-Miner">Source</a></nav>${content}</main></body></html>\n`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b172a"><title>${esc(title)} — Idle Miner</title><link rel="canonical" href="https://idleminer.app${path}"><link rel="icon" href="/favicon.ico?v=20261101" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=20261101"><link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=20261101"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261101"><link rel="stylesheet" href="/site.css"><style>.document{max-width:900px;padding:48px 24px 80px}.document h1{font-size:clamp(2rem,5vw,3rem);line-height:1.15;margin:0 0 1.2em}.document h2{font-size:1.5rem;margin:2em 0 .65em}.document p,.document ul,.document ol,.document table,.document pre{margin:1em 0}.document li{margin:.45em 0}.document a{text-decoration:underline;color:#9ecaff}.document table{display:block;overflow-x:auto;border-collapse:collapse}.document th,.document td{padding:.7em;border:1px solid #62718b;vertical-align:top}.document pre{overflow:auto;padding:1em;background:#14243b;white-space:pre-wrap}.document code{overflow-wrap:anywhere;white-space:normal}.document pre code{white-space:pre-wrap}.document nav{margin-bottom:2.5em;display:flex;gap:1.5em;flex-wrap:wrap}</style></head><body><main class="document wrap"><nav aria-label="Page navigation"><a href="/">Idle Miner</a><a href="/guide.html">Guide</a><a href="/#downloads">Downloads</a><a href="/releases/">Release notes</a><a href="https://github.com/gank41/Idle-Miner">Source</a></nav>${content}<footer><p>© 2026–2027 Jeffry Zander</p></footer></main></body></html>\n`;
 }
 function rewriteLinks(html) {
   return html.replace(/href="([^"]+)"/g, (full, href) => {
@@ -107,17 +108,7 @@ if (manifest.build >= 18) {
   for (const name of await inspectIntelDownload(directory)) {
     await copy(join(directory, name), join(output, 'downloads', 'v' + intelVersion, name));
   }
-}
-if (manifest.build >= 18) {
-  // An Intel-only release does not require reissuing the other signed feeds.
-  const { version: intel, feed } = intelRelease;
-  const dir = intel === version ? releaseDir : previousReleases.get(intel)?.directory;
-  if (!dir) throw new Error('Missing Intel release directory.');
-  const path = join(dir, feed);
-  for (const name of await verifyIntelUpdate(dir, path, key)) {
-    await copy(join(dir, name), join(output, 'downloads', 'v' + intel, name));
-  }
-  await copy(path, join(output, 'updates', feed));
+  await stageIntelUpdates([releaseDir, ...previousDirectories, ...intelDirectories], output, key, copy);
 }
 await mkdir(join(output, 'updates'), { recursive: true });
 await writeFile(join(output, 'updates/stable.json'), manifestBytes);

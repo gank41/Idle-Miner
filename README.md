@@ -34,15 +34,15 @@
 
 ## Download Idle Miner
 
-**1.9.6** · Intel Mac build 19 · Apple silicon and Linux build 18 · [Release notes](https://idleminer.app/releases/v1.9.6) · [Setup guide](HOWTO.md)
+**1.9.7** · Build 20 for Apple silicon, Intel Macs and Linux · [Release notes](https://idleminer.app/releases/v1.9.7) · [Setup guide](HOWTO.md)
 
-**Intel Macs now have built-in updates.** If you have Intel build 18, replace it with build 19 once. You can then check for Intel releases from the ₿ menu. This release also reduces disk writes, keeps the Mac menu bar icon red when another currency reports a problem, and improves Linux battery detection.
+**What’s new in 1.9.7** · Stop All Mining takes priority over a pending update restart. Both Mac editions show updates in the Dock and the app menu. Linux clears old balances when you turn off earnings, releases unused menu items and checks sensors less often while stopped.
 
 | Download | Requirements | Updates |
 | --- | --- | --- |
-| **[Apple silicon Mac ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-macOS.dmg)** | macOS 14 Sonoma or later | In the app |
-| **[Intel Mac ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Intel-Monterey-b19.dmg)** | macOS 12 Monterey or later | In the app from build 19 |
-| **[Linux ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Linux.tar.gz)** | 64-bit ARM64 or x86_64 | In the app |
+| **[Apple silicon Mac ↓](https://idleminer.app/downloads/v1.9.7/Idle-Miner-1.9.7-macOS.dmg)** | macOS 14 Sonoma or later | In the app |
+| **[Intel Mac ↓](https://idleminer.app/downloads/v1.9.7/Idle-Miner-1.9.7-Intel-Monterey-b20.dmg)** | macOS 12 Monterey or later | In the app from build 19 |
+| **[Linux ↓](https://idleminer.app/downloads/v1.9.7/Idle-Miner-1.9.7-Linux.tar.gz)** | 64-bit ARM64 or x86_64 | In the app |
 
 **Which Mac do I have?** Open the Apple menu and choose [About This Mac](https://support.apple.com/en-us/116943). Look for **Chip** (Apple silicon) or **Processor** (Intel).
 
@@ -50,7 +50,7 @@
 
 **Linux installation.** Extract the archive, open Terminal in its folder and run `bash install.sh` as your desktop user. The installer builds locally and may request sudo for dependencies. See [Linux requirements](Linux/README.txt) for Fedora, Fedora Asahi, Ubuntu and Debian.
 
-[Apple silicon and Linux checksums](https://idleminer.app/downloads/v1.9.6/SHA256SUMS.txt) · [Intel Mac checksum](https://idleminer.app/downloads/v1.9.6/SHA256SUMS-Intel-b19.txt)
+[Apple silicon and Linux checksums](https://idleminer.app/downloads/v1.9.7/SHA256SUMS.txt) · [Intel Mac checksum](https://idleminer.app/downloads/v1.9.7/SHA256SUMS-Intel-b20.txt)
 
 ## Your computer does the work. You stay in control.
 
@@ -130,7 +130,9 @@ On **Apple silicon and Linux**, **Start at Login** alone opens stopped. The sepa
 <details>
 <summary><strong>How do updates work?</strong></summary>
 
-**Upgrading from Intel build 18?** Install build 19 manually once. Quit Idle Miner, open the new Intel DMG and drag Idle Miner into Applications to replace the old copy. Your settings and wallets stay in your user account. Reopen the app and start the currencies you want.
+**Updating from 1.9.6?** If you want to stay stopped, choose **Stop All Mining** before starting the download. On Mac, wait for the upgrade to finish before opening another currency. In Dock-only mode, turn the ₿ menu back on in Settings if the update command is missing.
+
+**Upgrading from Intel build 18?** Install build 20 manually once. Quit Idle Miner, open the new Intel DMG and drag Idle Miner into Applications to replace the old copy. Your settings and wallets stay in your user account. Reopen the app and start the currencies you want.
 
 On **Intel build 19 or later, Apple silicon and Linux**, choose **Check for Updates…** to compare your version with the latest release. Release notes stay collapsed when you're current and open for available updates. Choose **Close** or **Download and Install Now**.
 
@@ -146,7 +148,7 @@ Mining uses electricity and can increase heat and fan activity. Rewards vary wit
 
 Idle Miner is **free and open source under GPL-3.0**. Inspect it, build it, modify it and share it under the license terms. XMRig 6.26.0's corresponding source is included in `Linux/vendor/` and release packages.
 
-The [Intel Mac source](macOS/Intel/) is also included in the **Sources** folder on the Intel DMG. The [Apple silicon and Linux source archive](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-source.tar.gz) is available separately.
+The [Intel Mac source](macOS/Intel/) is also included in the **Sources** folder on the Intel DMG. The [All-platform source archive](https://idleminer.app/downloads/v1.9.7/Idle-Miner-1.9.7-source.tar.gz) is available separately.
 
 [Build from source](BUILDING.md) · [GPL-3.0 license](LICENSE) · [Privacy](PRIVACY.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
@@ -160,4 +162,4 @@ For problems or suggestions, [open an issue](https://github.com/gank41/Idle-Mine
   <a href="https://idleminer.app/">idleminer.app</a> · By Jeffry Zander
 </p>
 
-<sub>Copyright © 2026 Jeffry Zander. Independent of the pool, wallet providers, Apple, Qt, KDE and XMRig.</sub>
+<sub>Copyright © 2026–2027 Jeffry Zander. Independent of the pool, wallet providers, Apple, Qt, KDE and XMRig.</sub>

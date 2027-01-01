@@ -1,5 +1,12 @@
 # Changes
 
+## 1.9.7 — build 20
+
+- Stop All Mining cancels pending restarts, including late currency windows. A normal successful update still restores enabled currencies.
+- Both Mac editions protect an update in progress when you open another currency. Updates appear in the Dock and app menus. Each edition keeps separate check times and notifications.
+- Linux clears stale balances when you disable pool reporting, releases retired tray menus and Settings dialogs, and samples sensors less often while stopped. Starting still requires a fresh reading.
+- A new Intel integration test checks installer selection and relaunch. Website builds retain the original and all numbered Intel downloads and checksums.
+
 ## 1.9.6 — Intel Mac build 19
 
 Add a signed Intel update feed for Monterey and later. After one manual upgrade from build 18, choose **Check for Updates** in the ₿ menu or enable daily or weekly checks in Settings. You choose when to install. Successful in-app updates restore the currencies that were enabled. Apple silicon and Linux remain on build 18.

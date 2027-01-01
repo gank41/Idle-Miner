@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign } from 'node:crypto';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
-import { intelNames, intelRelease, verifyIntelUpdate } from './intel-feed.mjs';
+import { intelNames, intelRelease, verifyIntelUpdate, stageIntelUpdates } from './intel-feed.mjs';
 import { inspectIntelDownload, releaseFiles, publicKey, verifySignature, verifyAppcast, verifyArchives, inspectRelease, validateNotes, validateVersion } from './update-feed-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,6 +76,29 @@ length: ${xml.length}
   await assert.rejects(verifyIntelUpdate(intel, signedFeed, key), /does not match/);
   await makeFeed(url);
   assert.deepEqual(await verifyIntelUpdate(intel, signedFeed, key), [dmg, checksum]);
+  // An Intel-only archive survives a rollover, without replacing the other signed feeds.
+  const archived = join(fixture, 'archived-intel');
+  await mkdir(archived);
+  const release19 = { version: '1.9.6', build: 19, sha256: createHash('sha256').update(other).digest('hex') };
+  const oldIntel = intelNames(release19);
+  await writeFile(join(archived, oldIntel.dmg), other);
+  await writeFile(join(archived, oldIntel.checksum), release19.sha256 + '  ' + oldIntel.dmg + '\n');
+  await writeFile(join(archived, intelRelease.feed), 'archived feed must never be copied');
+  const staged = new Map([['updates/appcast.xml', appcastBytes], ['updates/stable.json', manifestBytes]]);
+  const rollover = (dirs, releases = [release19]) => stageIntelUpdates(dirs, '.', key,
+    async (from, to) => staged.set(to, await readFile(from)), releases);
+  await rollover([intel, archived]);
+  assert.deepEqual(staged.get('downloads/v1.9.6/' + oldIntel.dmg), other);
+  assert.deepEqual(staged.get('downloads/v1.9.6/' + oldIntel.checksum), await readFile(join(archived, oldIntel.checksum)));
+  assert.deepEqual(staged.get('downloads/v' + intelRelease.version + '/' + dmg), fixtureImage);
+  assert.deepEqual(staged.get('updates/' + intelRelease.feed), await readFile(signedFeed));
+  assert.deepEqual(staged.get('updates/appcast.xml'), appcastBytes);
+  assert.deepEqual(staged.get('updates/stable.json'), manifestBytes);
+  await assert.rejects(rollover([intel]), /exactly one/);
+  await assert.rejects(rollover([intel, archived], [{ ...release19, sha256: '0'.repeat(64) }]), /Wrong archived/);
+  await writeFile(join(archived, oldIntel.checksum), 'incorrect');
+  await assert.rejects(rollover([intel, archived]), /Wrong archived/);
+  count += 4;
   await writeFile(join(intel, dmg), Buffer.alloc(fixtureImage.length));
   await assert.rejects(verifyIntelUpdate(intel, signedFeed, key), /Invalid Ed25519/);
   count += 4;

@@ -1,6 +1,6 @@
-# Idle Miner 1.9.6 (19) for Intel Macs
+# Idle Miner 1.9.7 (20) for Intel Macs
 
-This standalone edition targets x86_64 and macOS 12.0. Use Monterey’s Login Items to open the app at login. Choose Check for Updates from the ₿ menu for signed Intel updates. Optional daily or weekly checks never install automatically. Normal launches open stopped.
+This standalone edition targets x86_64 and macOS 12.0. Use Monterey’s Login Items to open the app at login. Choose Check for Updates from the ₿, application or Dock menu for signed Intel updates. Optional daily or weekly checks never install automatically. Normal launches open stopped.
 
 ## Build and test
 

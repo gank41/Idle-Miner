@@ -24,11 +24,15 @@ class SettingsStore:
         edited=validated(edited);baseline=validated(baseline)
         with transaction(self.state/'settings.lock'):
             current=self.load()
+            # Advance only on a committed opt-in/out. A suspended window may
+            # miss two successive changes that leave the same boolean value.
+            prior_reporting=current['pool_stats']
             for key in edited:
-                if key in ('wallets','address'):continue
+                if key in ('wallets','address','pool_revision'):continue
                 if edited[key]!=baseline[key]:current[key]=edited[key]
             for coin in COINS:
                 if edited['wallets'][coin]!=baseline['wallets'][coin]:current['wallets'][coin]=edited['wallets'][coin]
+            if current['pool_stats']!=prior_reporting:current['pool_revision']+=1
             current=validated(current);atomic(self.path,current);return current
 
 class Coordinator:

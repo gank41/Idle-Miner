@@ -74,13 +74,11 @@ class CurrencyMenu(QMenu):
    command(label,action)
   self.commands=self.actions()[2:]
   self.aboutToShow.connect(lambda:window.populate_currency(self,coin))
- def display(self,row,pool_stats):
+ def display(self,row):
   lines=['Not running']
   if row:
    lines=[line for key in ('state','health','rate','shares','timing') for line in row[key].splitlines() if line]
    money=row['money'].splitlines()
-   # A peer may still be publishing its last summary while noticing opt-out.
-   if not pool_stats and money:money=money[:1]+['Pool earnings disabled']
    lines.extend(line for line in money if line)
   while len(self.lines)<len(lines):
    action=QAction(self);action.setEnabled(False);self.insertAction(self.separator,action);self.lines.append(action)
@@ -185,6 +183,13 @@ class Window(QMainWindow):
   if self.proc is not None or self.enabled:QMessageBox.information(self,'Stop mining first','Stop the current session before running the offline test.');return
   self.session_requested=time.time()
   self.fatal='';self.work=Work();self.graph.work=self.work;self.clock.start();self.benchmark_until=now()+70;self.tick()
+ def cancel_expansion(self):
+  # Sensor reads and quota transactions can block while another profile
+  # records Stop All. Keep only the threads a live worker actually owns.
+  if self.shared_tray.permits_restart(self.session_requested):return False
+  if self.proc is not None and self.engine_ready:self.coordinator.reserve(self.current_threads)
+  self.stop()
+  return True
  def start_engine(self,n,benchmark):
   try:
    if n>self.coordinator.data['reserved']:raise ValueError('The shared CPU reservation is not ready.')
@@ -198,7 +203,10 @@ class Window(QMainWindow):
    p=QProcess(self);self.proc=p;p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
    p.setProgram(str(ROOT/'miner-supervisor'));args=[str(os.getpid()),'--lease='+str(self.coordinator.engine_lock),str(ROOT/'xmrig'),'-c',str(self.configpath),'--no-color']
    self.engine_ready=False;self.change_deadline=0;self.engine_offline=benchmark
-   p.setArguments(args);p.readyReadStandardOutput.connect(self.read_engine);p.finished.connect(self.engine_done);p.errorOccurred.connect(self.engine_error);p.start()
+   p.setArguments(args);p.readyReadStandardOutput.connect(self.read_engine);p.finished.connect(self.engine_done);p.errorOccurred.connect(self.engine_error)
+   if not self.shared_tray.permits_restart(self.session_requested):
+    self.cleanup_engine();self.stop();return
+   p.start()
   except Exception as e:
    self.enabled=False;self.clock.stop();self.benchmark_until=0;self.fatal=str(e);self.cleanup_engine()
  def read_engine(self):
@@ -214,9 +222,13 @@ class Window(QMainWindow):
   if len(self.buffer)>65536:self.buffer=''
  def change_threads(self,n):
   if not self.engine_ready or self.change_deadline or self.stopping:return
-  if n>self.current_threads and self.coordinator.update(self.settings['coin'],n,self.settings['idle_threads'],os.cpu_count() or 1)<n:return
+  if n>self.current_threads:
+   grant=self.coordinator.update(self.settings['coin'],n,self.settings['idle_threads'],os.cpu_count() or 1)
+   if self.cancel_expansion() or grant<n:return
   try:
-   temp=self.configpath.with_suffix('.tmp');temp.write_text(json.dumps(config(self.settings,n,self.engine_offline)));temp.chmod(0o600);temp.replace(self.configpath)
+   temp=self.configpath.with_suffix('.tmp');temp.write_text(json.dumps(config(self.settings,n,self.engine_offline)));temp.chmod(0o600)
+   if n>self.current_threads and self.cancel_expansion():temp.unlink(missing_ok=True);return
+   temp.replace(self.configpath)
    self.current_threads=n;self.engine_ready=False;self.change_deadline=now()+15;self.work.threads_changed()
   except Exception as e:self.fatal=str(e);self.enabled=False;self.clock.stop();self.boost_until=0;self.benchmark_until=0;self.stop_engine()
  def stop_engine(self):
@@ -282,10 +294,12 @@ class Window(QMainWindow):
   if not desired and self.proc is None and self.coordinator.data['reserved']:
    self.coordinator.reserve(0)
   self.desired=desired
+  if desired>self.current_threads and self.cancel_expansion():return
   if self.proc and not self.stopping and desired!=self.current_threads:
    if desired==0 or (not self.engine_ready and not self.change_deadline and desired<self.current_threads):self.stop_engine()
    elif self.engine_ready:self.change_threads(desired)
   if desired and self.proc is None:self.start_engine(desired,bool(self.benchmark_until))
+  if self.desired!=desired:return  # A final launch or reload check ran Stop and refreshed the UI.
   if self.fatal:state='Stopped · issue'
   elif startup_memory:state='Paused · 3 GB free memory needed to start RandomX'
   elif self.benchmark_until:state=f'Offline benchmark · {max(0,int(self.benchmark_until-t))} seconds left'
@@ -297,13 +311,17 @@ class Window(QMainWindow):
    state=('Boost mining' if self.boost_until else 'Mining while idle' if e.idle and e.idle_known else 'Mining lightly')+f' · {desired} thread'+('s' if desired!=1 else '')
    if self.boost_until:
     remaining=int(self.boost_until-t);state+=f' · {remaining//3600}:{remaining//60%60:02}:{remaining%60:02} left'
-  color,message=self.work.health(bool(desired),self.proc is not None,self.stopping or bool(self.change_deadline),self.fatal,'' if self.benchmark_until else self.net_error)
+  color,message=self.session_health(self.net_error)
+  safe_color,safe_message=self.session_health(self.price_error) if self.net_error!=self.price_error else (color,message)
   set_text(self.state_label,state);set_text(self.health,message)
   rate=f'{self.work.rate:.1f} H/s' if self.proc and self.work.rate is not None and t-self.work.updated<=30 else 'Awaiting a fresh sample' if self.proc else '—'
   set_text(self.rate,'RandomX: '+rate+' → '+self.settings['coin']);set_text(self.shares,f'Accepted shares this session: {self.work.accepted} · Rejected: {self.work.rejected}')
   set_text(self.timing,('Session started: '+QLocale.system().toString(QDateTime.fromMSecsSinceEpoch(int(self.clock.wall*1000)),QLocale.FormatType.ShortFormat) if self.clock.wall is not None else 'Session: not started')+'\nSession runtime: '+duration(self.clock.elapsed())+' · Hashing: '+duration(self.clock.hashing)+' · App uptime: '+duration(self.clock.uptime()))
   self.render_money();set_text(self.summary,state+'\n'+message+'\n'+self.rate.text()+'\n'+self.money.text().split('\n')[0])
-  self.shared_tray.publish(self.settings['coin'],dict(color=color,state=state,health='Issue: check this currency window.' if self.fatal else message,rate=self.rate.text(),shares=self.shares.text(),timing=self.timing.text(),money=self.money.text()))
+  issue='Issue: check this currency window.' if self.fatal else ''
+  self.shared_tray.publish(self.settings['coin'],dict(color=color,state=state,health=issue or message,
+      pool_revision=self.settings['pool_revision'],safe_color=safe_color,safe_health=issue or safe_message,
+      rate=self.rate.text(),shares=self.shares.text(),timing=self.timing.text(),money=self.money.text()))
   self.update_shared_tray()
   notices=[]
   if not e.idle_known:notices.append('Idle detection is awaiting confirmation; automatic mode stays light. KDE confirms after its first idle event.')
@@ -314,6 +332,8 @@ class Window(QMainWindow):
    if not self.isVisible():self.showNormal()
    notices.append('This desktop has no tray support. Use this window; closing it stops mining.')
   set_text(self.notice,'\n'.join(notices));self.graph.refresh(t);self.refresh()
+ def session_health(self,reporting):
+  return self.work.health(bool(self.desired),self.proc is not None,self.stopping or bool(self.change_deadline),self.fatal,'' if self.benchmark_until else reporting)
  def refresh(self,force=False):
   if self.offline_test or self.net_busy or now()-self.last_fetch<(30 if force else 120):return
   if force and not self.refresh_settings():return
@@ -349,12 +369,14 @@ class Window(QMainWindow):
   set_text(self.money,'\n'.join(lines))
  def status_icon(self,color,glyph='●'):
   pix=QPixmap(40,40);pix.fill(Qt.GlobalColor.transparent);p=QPainter(pix);p.setRenderHint(QPainter.RenderHint.Antialiasing);p.setPen(QColor({'green':'#25a65a','red':'#e04444','gray':'#8b8b8b'}[color]));p.setFont(QFont('sans',27,QFont.Weight.Bold));p.drawText(pix.rect(),Qt.AlignmentFlag.AlignCenter,glyph);p.end();return QIcon(pix)
+ def tray_snapshots(self):
+  return self.shared_tray.snapshots(pool_stats=self.settings['pool_stats'],pool_revision=self.settings['pool_revision'])
  def update_shared_tray(self):
   owner=self.shared_tray.elect();available=QSystemTrayIcon.isSystemTrayAvailable()
   visible=owner and available and self.settings['show_menu_bar']
   self.tray.setVisible(visible)
   if not visible:return
-  snapshots=self.shared_tray.snapshots()
+  snapshots=self.tray_snapshots()
   colors=[row['color'] for row in snapshots.values()]
   color='red' if 'red' in colors else 'green' if 'green' in colors else 'gray'
   if color!=self.last_color:self.tray.setIcon(self.status_icon(color,'₿'));self.last_color=color
@@ -364,7 +386,7 @@ class Window(QMainWindow):
    row=snapshots.get(coin);color=row['color'] if row else 'gray'
    if self.tray_row_colors.get(coin)!=color:
     self.tray_row_colors[coin]=color;menu.setIcon(self.status_icon(color))
-   if menu.isVisible():menu.display(row,self.settings['pool_stats'])
+   if menu.isVisible():menu.display(row)
  def build_tray_menu(self):
   title=self.tray_menu.addAction('Idle Miner');title.setEnabled(False);self.tray_menu.addSeparator()
   self.tray_row_colors={};self.tray_currencies={}
@@ -375,18 +397,18 @@ class Window(QMainWindow):
   self.tray_menu.addSeparator();self.tray_menu.addAction('Start All Mining',self.start_all)
   self.tray_menu.addAction('Stop All Mining',self.stop_all);self.tray_menu.addAction('Quit Idle Miner',self.quit_all)
  def rebuild_tray_menu(self):
-  rows=self.shared_tray.snapshots();self.currency_menus={}
+  rows=self.tray_snapshots();self.currency_menus={}
   self.tray_update_action.setText(self.update_menu_title())
   for coin,menu in self.tray_currencies.items():
    row=rows.get(coin);visible=row is not None or valid_wallet(self.settings['wallets'][coin],coin)
-   menu.menuAction().setVisible(visible);menu.display(row,self.settings['pool_stats'])
+   menu.menuAction().setVisible(visible);menu.display(row)
    if not visible:continue
    self.currency_menus[coin]=menu
    color=row['color'] if row else 'gray'
    if self.tray_row_colors.get(coin)!=color:
     self.tray_row_colors[coin]=color;menu.setIcon(self.status_icon(color))
  def populate_currency(self,menu,coin):
-  menu.display(self.shared_tray.snapshots().get(coin),self.settings['pool_stats'])
+  menu.display(self.tray_snapshots().get(coin))
  def dispatch_currency(self,coin,action):
   row=self.shared_tray.snapshots().get(coin)
   if row and row['fresh']:
@@ -607,7 +629,7 @@ class Window(QMainWindow):
   coin=self.settings['coin'];latest['coin']=coin;latest['address']=latest['wallets'][coin]
   if latest==self.settings:return True
   address_changed=latest['address']!=self.settings['address']
-  reporting_changed=latest['pool_stats']!=self.settings['pool_stats']
+  reporting_changed=any(latest[k]!=self.settings[k] for k in ('pool_stats','pool_revision'))
   visibility_changed=any(latest[k]!=self.settings[k] for k in ('show_dock','show_menu_bar'))
   self.settings=latest
   if address_changed or reporting_changed:self.reset_reporting(keep_price=True)
@@ -621,6 +643,7 @@ class Window(QMainWindow):
   self.pool=None;self.pool_at=0;self.net_error=self.price_error
   self.net_key=uuid.uuid4().hex;self.net_busy=False;self.last_fetch=-1000
   self.render_money()
+  set_text(self.health,self.session_health(self.price_error)[1])
  def switch_currency(self,coin):
   if coin==self.settings['coin'] and self.pending_coin is None:return
   self.pending_coin=coin;self.pending_resume=self.enabled or self.pending_resume;self.stop(preserve_switch_resume=True)

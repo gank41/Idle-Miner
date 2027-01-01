@@ -15,6 +15,17 @@ class Profiles(unittest.TestCase):
    store=SettingsStore(Path(d));old=store.load();a=store.load();a['wallets']['BTC']=BTC
    store.save(a,old);b=core.validated(old);b['idle_threads']=8
    final=store.save(b,old);self.assertEqual(final['wallets']['BTC'],BTC);self.assertEqual(final['idle_threads'],8)
+ def test_pool_revision_survives_two_changes_and_stale_dialog_merges(self):
+  from coordination import SettingsStore
+  with tempfile.TemporaryDirectory() as d:
+   store=SettingsStore(d);store.path.write_text('{"pool_stats":true}')
+   baseline=store.load();self.assertEqual(baseline['pool_revision'],0)
+   disabled=store.save(dict(baseline,pool_stats=False),baseline)
+   self.assertEqual(disabled['pool_revision'],1)
+   restored=store.save(dict(disabled,pool_stats=True),disabled)
+   self.assertEqual(restored['pool_revision'],2)
+   store.save(dict(baseline,idle_threads=8,pool_revision=99),baseline)
+   self.assertEqual(SettingsStore(d).load()['pool_revision'],2)
  def test_clock_freezes_stop_excludes_sleep(self):
   c=core.SessionClock();c.start(t=10,wall=1000);c.sample(True,t=12);c.sample(True,t=14);c.sample(True,t=40);c.stop(t=42)
   self.assertEqual(c.elapsed(60),32);self.assertEqual(c.hashing,4)

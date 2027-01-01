@@ -97,10 +97,12 @@ class SharedTray:
   # Copy only display fields. Never serialize settings, wallet addresses or logs.
   data=dict(schema=1,profile=self.profile,pid=os.getpid(),nonce=self.nonce,coin=coin,order=self.coordinator.data['order'],time=time.time())
   data['color']=summary.get('color') if summary.get('color') in ('gray','red','green') else 'gray'
-  for key in ('state','health','rate','shares','timing','money'):
+  data['pool_revision']=summary.get('pool_revision') if type(summary.get('pool_revision')) is int else None
+  data['safe_color']=summary.get('safe_color') if summary.get('safe_color') in ('gray','red','green') else 'gray'
+  for key in ('state','health','safe_health','rate','shares','timing','money'):
    value=summary.get(key,'');data[key]=value[:1800] if isinstance(value,str) else ''
   write_json(self.path,data)
- def snapshots(self,by_profile=False):
+ def snapshots(self,by_profile=False,pool_stats=True,pool_revision=None):
   result={}
   for profile in PROFILES:
    try:
@@ -116,6 +118,15 @@ class SharedTray:
     if any(not isinstance(data.get(k),str) or len(data[k])>1800 for k in ('state','health','rate','shares','timing','money')):continue
     data['fresh']=fresh(data.get('time'))
     if not data['fresh']:data.update(color='gray',state='Status unavailable · waiting for this currency',health='Last report is stale.',rate='Awaiting a fresh sample',shares='',timing='',money='')
+    elif pool_revision is not None and (not pool_stats or data.get('pool_revision')!=pool_revision):
+     # A suspended peer may still be reporting a pool warning as health.
+     # Keep its independent price and underlying engine status only.
+     health=data.get('safe_health')
+     data['health']=health if isinstance(health,str) and len(health)<=1800 else ''
+     data['color']=data.get('safe_color') if data.get('safe_color') in ('gray','red','green') else 'gray'
+     lines=data['money'].splitlines()[:1]
+     lines.append('Pool earnings: awaiting confirmation' if pool_stats else 'Pool earnings disabled')
+     data['money']='\n'.join(lines)
     key=profile if by_profile else data['coin'];previous=result.get(key)
     # Prefer a fresh working profile over a stopped duplicate currency window.
     rank=lambda row:(row['fresh'],row['color']=='green',row['color']=='red',row['order'])

@@ -172,6 +172,82 @@ class LinuxRegressions(unittest.TestCase):
         peer.tick()
         self.assertFalse(peer.enabled or peer.desired)
 
+    def test_stop_after_sampling_and_quota_grant_releases_unused_capacity(self):
+        w, peer = self.main, self.window('LTC')
+
+        def cancelled_sample(*args):
+            w.shared_tray.record_stop_all()
+            return Environment(on_ac=True, cores=8)
+
+        self.sample.side_effect = cancelled_sample
+        peer.start()
+        self.engine.assert_not_called()
+        self.assertFalse(peer.enabled or peer.desired or peer.coordinator.data['reserved'])
+        self.sample.side_effect = None
+        self.sample.return_value = Environment(on_ac=True, idle=True, idle_known=True, cores=8)
+        update = peer.coordinator.update
+
+        def cancelled_grant(coin, request, budget, cores):
+            grant = update(coin, request, budget, cores)
+            if grant:
+                w.shared_tray.record_stop_all()
+            return grant
+
+        with patch.object(peer.coordinator, 'update', side_effect=cancelled_grant):
+            peer.start()
+            self.engine.assert_not_called()
+            self.assertFalse(peer.enabled or peer.desired or peer.coordinator.data['reserved'])
+            # A running one-thread worker must retain only its actual quota until reap.
+            peer.proc = Mock()
+            peer.enabled = peer.engine_ready = True
+            peer.current_threads = 1
+            peer.session_requested = time.time()
+            peer.coordinator.reserve(1)
+            with patch.object(peer, 'change_threads') as change:
+                peer.tick()
+                change.assert_not_called()
+            peer.proc.terminate.assert_called_once()
+            self.assertEqual(peer.coordinator.data['reserved'], 1)
+            peer.cleanup_engine()
+
+    def test_missed_off_on_invalidates_old_reply_balance_and_active_tray_error(self):
+        w, peer = self.main, self.window('LTC')
+        pool = dict(balance=1.23, paid=.01, rewards=.02, payment_threshold=2,
+                    payable=.1, auto=False, issue=True)
+        peer.network_result(dict(key=peer.net_key, price=65, pool=pool, errors=[]))
+        peer.proc = Mock()
+        peer.enabled = peer.engine_ready = True
+        peer.current_threads = 1
+        peer.work.connected = True
+        peer.work.rate = 17
+        peer.work.updated = app.now()
+        self.sample.return_value = Environment(on_ac=True, cores=8)
+        peer.tick()
+        self.assertIn('payout issue', peer.health.text())
+        key = peer.net_key
+        peer.net_busy = True
+        base = w.store.load()
+        for enabled in (False, True):
+            base = w.store.save(dict(base, pool_stats=enabled), base)
+            w.refresh_settings()
+            w.rebuild_tray_menu()
+            text = ' '.join(action.text() for action in w.currency_menus['LTC'].actions())
+            self.assertIn('Mining is working', text)
+            self.assertNotIn('payout issue', text)
+            self.assertNotIn('1.23000000', text)
+            self.assertIn('awaiting confirmation' if enabled else 'Pool earnings disabled', text)
+        # The suspended worker has not polled since before the two saves.
+        peer.network_result(dict(key=key, price=999, pool=pool, errors=['Old pool error']))
+        self.assertNotEqual(peer.net_key, key)
+        self.assertIsNone(peer.pool)
+        self.assertEqual(peer.quote, 65)
+        self.assertFalse(peer.net_busy or peer.pool_at or peer.net_error)
+        self.assertNotIn('payout issue', peer.health.text())
+        self.assertIn('awaiting confirmation', peer.money.text())
+        peer.network_result(dict(key=peer.net_key, price=68, pool=dict(pool, balance=.5, issue=False), errors=[]))
+        self.assertIn('0.50000000', peer.money.text())
+        peer.cleanup_engine()
+
     def test_reporting_switch_clears_both_windows_and_rejects_late_balance(self):
         w, peer = self.main, self.window('LTC')
         pool = dict(balance=1.23, paid=.01, rewards=.02, payment_threshold=2,
@@ -241,7 +317,11 @@ class LinuxRegressions(unittest.TestCase):
             w.rebuild_tray_menu()
             w.populate_currency(ltc, 'LTC')
         self.assertIs(ltc, w.currency_menus['LTC'])
-        with patch.object(QDialog, 'exec', return_value=0), patch.object(QMenu, 'exec', return_value=None), \
+        class NonBlockingMenu(QMenu):
+            def exec(self, *args):
+                return None
+
+        with patch.object(QDialog, 'exec', return_value=0), patch.object(app, 'QMenu', NonBlockingMenu), \
                 patch('app.check_async', side_effect=lambda callback: callback(dict(error='offline'))):
             for _ in range(20):
                 w.settings_dialog()

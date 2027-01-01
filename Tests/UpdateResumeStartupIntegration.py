@@ -31,6 +31,17 @@ with tempfile.TemporaryDirectory(prefix="idle-resume-startup-", dir="/private/tm
         env = {**os.environ, "IDLE_MINER_STATE": str(state)}
         prepared = subprocess.run([str(macos / "ResumeFixture"), "--fixture-prepare", *args], env=env, check=True, text=True, capture_output=True, timeout=20)
         capability = prepared.stdout.strip()
+        if "--fixture-armed" in args:
+            # A stale receipt after a failed install must allow a stopped manual launch.
+            os.utime(state / "UpdateResume/receipt.json", (0, 0))
+        elif not args:
+            # A manual launch of the newly replaced target must leave the slot
+            # and receipt available to the imminent authentic broker restart.
+            receipt = state / "UpdateResume/receipt.json"
+            before = receipt.read_bytes()
+            subprocess.run([str(macos / "ResumeFixture"), "--manual", "--expect-deferred"], env=env, check=True, timeout=20)
+            assert receipt.read_bytes() == before
+            assert not (state / "Coordination/instance-default.json").exists()
         launch_args = [] if "--manual" in args else [f"--update-resume={capability}"]
         subprocess.run([str(macos / "ResumeFixture"), *args, *launch_args], env=env, check=True, timeout=20)
         if "--exercise-peer" in args:

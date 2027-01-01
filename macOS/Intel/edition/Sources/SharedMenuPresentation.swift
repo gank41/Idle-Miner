@@ -107,9 +107,16 @@ extension MinerApp {
  }
  @objc func currencyMenuAction(_ item:NSMenuItem) {
   guard let target=item.representedObject as? CurrencyMenuAction else { return }
-  // Record before IPC, including when a peer is in the middle of reopening
-  // and has not published a menu snapshot yet.
-  if target.action=="stop" { recordUserStop(coin:target.coin) }
+  if target.action=="stop" {
+   // While the menu tracks, its captured peer can be missing or out of date.
+   // Cover launches still pending, then stop any matching live controller.
+   recordUserStop(coin:target.coin)
+   for peer in sharedMenuStore?.snapshots() ?? [] where peer.coin==target.coin {
+    if peer.profile==profileName { stopSession() }
+    else { do { try sharedMenuStore?.send(peer,action:"stop") } catch { alert(error.localizedDescription) } }
+   }
+   return
+  }
   if let peer=target.peer {
    if peer.profile==profileName { performCurrencyCommand(target.action,minutes:target.minutes) }
    else { do { try sharedMenuStore?.send(peer,action:target.action,minutes:target.minutes) } catch { alert(error.localizedDescription) } }
@@ -123,7 +130,9 @@ extension MinerApp {
   switch action {
   case "stats":showStatistics()
   case "start":startMining()
-  case "stop":stopMining()
+  // The sender persisted the stop at click time. A later Start All may
+  // already be in this same inbox, so never restamp at delivery time.
+  case "stop":stopSession()
   case "boost":if let minutes=minutes,TimedBoost.durations.contains(minutes) { beginBoost(minutes:minutes) }
   case "endBoost":endBoost()
   case "settings":showSettings()

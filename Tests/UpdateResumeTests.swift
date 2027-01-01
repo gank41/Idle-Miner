@@ -42,12 +42,15 @@ import Darwin
    defer { withExtendedLifetime(profile){} }
    try store.begin(bundleURL:bundle,sourceBuild:"18",targetBuild:"20",targetVersion:"1.9.7",primaryProfile:"default",expected:["default":getpid()])
    let other=UpdateResumeStore(base:root)
-   expect(other.defersProfileLaunch(bundleURL:bundle,build:"18"),"defer new profiles while an approved update is live")
-   expect(!other.defersProfileLaunch(bundleURL:root.appendingPathComponent("Another.app"),build:"18"),"other installations are independent")
+   expect(other.defersProfileLaunch(bundleURL:bundle,build:"18",version:"1.9.6"),"defer new profiles while an approved update is live")
+   expect(!other.defersProfileLaunch(bundleURL:root.appendingPathComponent("Another.app"),build:"18",version:"1.9.6"),"other installations are independent")
    expect(try other.consume(bundleURL:bundle,build:"18",version:"1.9.6",loginLaunch:false)==nil,"old process launch cannot take an unarmed handoff")
    try store.acknowledge(bundleURL:bundle,sourceBuild:"18",profile:"default",pid:getpid(),coin:"LTC",enabled:true)
    try store.finalize();try arm()
-   expect(!other.defersProfileLaunch(bundleURL:bundle,build:"20"),"target build can launch")
+   expect(other.defersProfileLaunch(bundleURL:bundle,build:"20",version:"1.9.7"),"manual target launch cannot take the broker's slot")
+   expect(other.defersProfileLaunch(bundleURL:bundle,build:"20",version:"1.9.7",capability:UUID()),"wrong capability cannot take the broker's slot")
+   expect(!other.defersProfileLaunch(bundleURL:bundle,build:"20",version:"1.9.7",now:Date(timeIntervalSinceNow:31)),"an abandoned handoff must not block normal launches for an hour")
+   expect(!other.defersProfileLaunch(bundleURL:bundle,build:"20",version:"1.9.7",capability:capability),"broker can launch immediately")
    expect(try store.consume(bundleURL:bundle,build:"20",version:"1.9.7",loginLaunch:false,capability:capability)?.currencies==["LTC":true],"1.9.6 receipt remains usable after an unrelated launch")
   }
   try capture(Date(timeIntervalSinceNow:-3700))

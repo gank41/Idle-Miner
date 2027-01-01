@@ -20,6 +20,7 @@ import ServiceManagement
   let before=try! Data(contentsOf:settingsURL)
   super.applicationDidFinishLaunching(notification)
   let args=CommandLine.arguments
+  precondition(!args.contains("--expect-deferred"),"fresh manual target launch must yield to the broker")
   let lateStop=args.contains("--late-stop")
   if args.contains("--fixture-peer") {
    precondition(settings.coin=="DOGE" && enabled == !lateStop && !engine.running && desiredThreads==0,"delayed peer must honor the latest Stop All")
@@ -67,6 +68,30 @@ import ServiceManagement
    try! handoff.begin(bundleURL:Bundle.main.bundleURL,sourceBuild:"20",targetBuild:"21",targetVersion:"1.9.8",primaryProfile:profileName,expected:[profileName:getpid()])
   }
   if scenario=="update" {
+   // Open the menu before the delayed peer exists and leave it tracking as
+   // that peer becomes enabled. The original item must stop the new peer.
+   let tracking=unifiedMenu!
+   menuWillOpen(tracking)
+   let delayedStop=sharedCurrencyRows["LTC"]!.submenu!.item(withTitle:"Stop Mining")!
+   do {
+    let lease=try! ProfileCoordinator(base:baseFolder,profile:"LTC")
+    defer { withExtendedLifetime(lease){} }
+    let other=try! SharedMenuStore(base:baseFolder,profile:"LTC")
+    try! other.publish(coin:"LTC",level:"inactive",enabled:true,lines:["Waiting for memory"])
+    updateStatistics()
+    precondition(unifiedMenu===tracking && sharedMenuTracking)
+    precondition(NSApp.sendAction(delayedStop.action!,to:delayedStop.target,from:delayedStop))
+    precondition(other.commands(coin:"LTC").map(\.action)==["stop"],"a tracked menu must resolve the newly enabled peer")
+    let me=other.snapshots().first{$0.profile==profileName}!
+    try! other.recordStopAll()
+    try! other.send(me,action:"stop")
+    let restart=Date().timeIntervalSince1970
+    try! other.send(me,action:"startConfigured",now:restart)
+    drainSharedMenuCommands()
+    precondition(enabled && !engine.running && MiningStops(base:baseFolder).permits(restart,coin:settings.coin),"delivery of a queued stop must not invalidate a later Start All")
+   }
+   menuDidClose(tracking)
+   updateStatistics()
    showAbout()
    let about=aboutWindow!.contentView!.subviews.first as! NSStackView
    let labels=about.arrangedSubviews.compactMap{ ($0 as? NSTextField)?.stringValue }

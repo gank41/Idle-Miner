@@ -131,13 +131,18 @@ final class UpdateResumeStore {
    return r.id
   }
  }
- // During a download the update controller still owns its profile. After
- // arming, the broker can replace the app even after that controller exits.
- func defersProfileLaunch(bundleURL:URL,build:String,now:Date=Date())->Bool {
+ func defersProfileLaunch(bundleURL:URL,build:String,version:String,capability:UUID?=nil,now:Date=Date())->Bool {
   guard FileManager.default.fileExists(atPath:receiptURL.path) else { return false }
   return (try? locked {
-   guard let r=try read(now:now),r.bundlePath==Self.path(bundleURL),r.sourceBuild==build else { return false }
-   return r.armed || ProfileCoordinator.existingPID(base:base,profile:r.primaryProfile)==r.expected[r.primaryProfile]
+   guard let r=try read(now:now),r.bundlePath==Self.path(bundleURL) else { return false }
+   // Defer new profiles during a live download, even if it takes minutes.
+   if build==r.sourceBuild,ProfileCoordinator.existingPID(base:base,profile:r.primaryProfile)==r.expected[r.primaryProfile] { return true }
+   // Reserve the default slot briefly while Sparkle replaces the app and the
+   // broker relaunches it. Arming is the final atomic receipt write, including
+   // in 1.9.6. A stale receipt after an aborted install must not lock users out.
+   guard r.armed,build==r.sourceBuild || (build==r.targetBuild && version==r.targetVersion && capability != r.id),
+         let armedAt=try FileManager.default.attributesOfItem(atPath:receiptURL.path)[.modificationDate] as? Date else { return false }
+   return (-1...30).contains(now.timeIntervalSince(armedAt))
   }) ?? false
  }
  // If a user stop cannot be persisted, fail closed for this installation.

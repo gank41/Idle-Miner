@@ -9,7 +9,10 @@ extension MinerApp {
   for item in updateMenuItems.allObjects where item.title != title { item.title=title }
  }
  var defersProfileLaunch:Bool {
-  updateBlocksMining || UpdateResumeStore(base:baseFolder).defersProfileLaunch(bundleURL:Bundle.main.bundleURL,build:Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "")
+  updateBlocksMining || UpdateResumeStore(base:baseFolder).defersProfileLaunch(
+   bundleURL:Bundle.main.bundleURL,build:Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "",
+   version:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "",
+   capability:UpdateResumeBroker.capability(in:CommandLine.arguments))
  }
  func restoreAfterUpdate(_ plan:UpdateResumePlan) {
   if plan.currencies[settings.coin]==true { startConfiguredCurrency(requested:plan.requested) }

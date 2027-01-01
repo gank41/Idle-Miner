@@ -13,6 +13,36 @@ final class FileLease {
  }
  deinit { flock(descriptor,LOCK_UN);close(descriptor) }
 }
+// Shared by menu commands and the update handoff. Keep the 1.9.6 Stop All
+// marker readable so an installation started by an older build stays stopped.
+struct MiningStops {
+ let base:URL
+ private var directory:URL { base.appendingPathComponent("SharedMenu",isDirectory:true) }
+ private func marker(_ coin:String?)->URL {
+  directory.appendingPathComponent("stop-"+(coin ?? "all")+".json")
+ }
+ func record(coin:String?=nil)throws {
+  guard coin.map(Settings.coins.contains) ?? true else { throw MinerError.message("Unknown currency.") }
+  try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+  let lease=try FileLease(url:directory.appendingPathComponent("stops.lock"),nonblocking:false)
+  defer { withExtendedLifetime(lease){} }
+  let url=marker(coin)
+  try JSONEncoder().encode(Date().timeIntervalSince1970).write(to:url,options:.atomic)
+  try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
+ }
+ func permits(_ requested:TimeInterval,coin:String?=nil)->Bool {
+  guard requested.isFinite,coin.map(Settings.coins.contains) ?? true else { return false }
+  func newerThanStop(_ url:URL)->Bool {
+   var st=stat()
+   if lstat(url.path,&st) != 0 { return errno==ENOENT }
+   guard st.st_mode & S_IFMT==S_IFREG,st.st_uid==getuid(),st.st_size>0,st.st_size<=64,
+         let data=try? Data(contentsOf:url),let stopped=try? JSONDecoder().decode(TimeInterval.self,from:data) else { return false }
+   return requested>stopped
+  }
+  return newerThanStop(marker(nil)) && (coin==nil || newerThanStop(marker(coin)))
+ }
+}
+
 private struct WorkerReservation:Codable,Equatable {
  var pid:Int32
  var requested:Int

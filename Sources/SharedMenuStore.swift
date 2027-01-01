@@ -54,14 +54,10 @@ final class SharedMenuStore {
   try write(item,to:directory.appendingPathComponent("snapshot-\(profile).json"));lastContent=content;lastPublish=now
  }
  func recordStopAll()throws {
-  try write(Date().timeIntervalSince1970,to:directory.appendingPathComponent("stop-all.json"))
+  try MiningStops(base:base).record()
  }
- func permitsGroupLaunch(_ requested:TimeInterval,now:TimeInterval=Date().timeIntervalSince1970)->Bool {
-  guard (0...30).contains(now-requested) else { return false }
-  let url=directory.appendingPathComponent("stop-all.json")
-  guard FileManager.default.fileExists(atPath:url.path) else { return true }
-  guard let data=try? Data(contentsOf:url),let stopped=try? JSONDecoder().decode(TimeInterval.self,from:data) else { return false }
-  return requested>stopped
+ func permitsGroupLaunch(_ requested:TimeInterval,coin:String?=nil,now:TimeInterval=Date().timeIntervalSince1970)->Bool {
+  (0...30).contains(now-requested) && MiningStops(base:base).permits(requested,coin:coin)
  }
  func snapshots(now:TimeInterval=Date().timeIntervalSince1970)->[MenuPeerSnapshot] {
   (["default"]+Settings.coins).compactMap { key in

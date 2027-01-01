@@ -7,6 +7,17 @@ struct AvailableUpdate:Codable,Equatable,Sendable {
  var valid:Bool { !version.isEmpty && version.count<=64 && !version.unicodeScalars.contains{$0.value<32} && build>0 }
 }
 
+// The old, unqualified cache cannot be attributed to either edition.
+// Leave it alone for older installations and start each new cache independently.
+enum MacUpdateEdition:String {
+ case intel,appleSilicon
+ #if arch(x86_64)
+ static let current:Self = .intel
+ #else
+ static let current:Self = .appleSilicon
+ #endif
+}
+
 // Shared per-user metadata only. No wallet, mining state or credentials.
 final class AutomaticUpdateStore {
  private struct Record:Codable {
@@ -17,7 +28,9 @@ final class AutomaticUpdateStore {
  }
  private let directory:URL
  private var file:URL { directory.appendingPathComponent("state.json") }
- init(base:URL) { directory=base.appendingPathComponent("AutomaticUpdates",isDirectory:true) }
+ init(base:URL,edition:MacUpdateEdition = .current) {
+  directory=base.appendingPathComponent("AutomaticUpdates-"+edition.rawValue,isDirectory:true)
+ }
  static func interval(_ frequency:String)->TimeInterval? { frequency=="daily" ? 86400 : frequency=="weekly" ? 604800:nil }
  private func failed()->Error { MinerError.message("Automatic update preferences could not be read safely. Check for updates manually.") }
  private func read()throws->Record {

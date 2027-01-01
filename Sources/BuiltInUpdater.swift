@@ -72,7 +72,9 @@ enum MacUpdateChannel {
  private var automaticCycle=false
  private var pendingManualCheck=false
  private var nextAutomaticPoll:TimeInterval?
- private var available:AvailableUpdate?
+ private var available:AvailableUpdate? {
+  didSet { app?.refreshUpdateMenuTitles() }
+ }
  private let installedBuild:Int
  var isPreparingToInstall:Bool { coordination.isPreparing }
  var menuTitle:String { app?.settings.automaticUpdateChecks==true && available != nil ? "Update Available · \(available!.version)…":"Check for Updates…" }
@@ -92,7 +94,7 @@ enum MacUpdateChannel {
    guard let self,let app=self.app else { throw MinerError.message("The update session ended. Check for updates again.") }
    guard let item=self.driver.selectedUpdate,MacUpdateChannel.accepts(item) else { throw MinerError.message("The update release information is unavailable.") }
    try self.coordination.captureResume(profile:app.profileName,coin:app.settings.coin,enabled:app.automaticMiningIntent,targetBuild:item.versionString,targetVersion:item.displayVersionString)
-   try await self.coordination.prepare(stop:{app.stopMining()},isEngineRunning:{app.engine?.running ?? false})
+   try await self.coordination.prepare(stop:{app.stopSession()},isEngineRunning:{app.engine?.running ?? false})
    try self.coordination.finalizeResume()
   }
  }
@@ -109,7 +111,7 @@ enum MacUpdateChannel {
   guard let app,app.automaticUpdateNetworkingEnabled,!app.quitting,app.settings.automaticUpdateChecks,!cycleActive else { return }
   if let next=nextAutomaticPoll,now<next,next-now<=60 { return }
   nextAutomaticPoll=now+60
-  available=try? schedule.availableUpdate(installedBuild:installedBuild)
+  refreshAvailableUpdate()
   deliverAvailableNotification()
   do { try coordination.beginCycle() }
   catch { return } // A manual check in another currency always gets priority.
@@ -117,6 +119,9 @@ enum MacUpdateChannel {
    guard try schedule.claimDue(enabled:app.settings.automaticUpdateChecks,frequency:app.settings.updateCheckFrequency,now:now) else { coordination.endCycle();return }
    beginCheck(automatically:true)
   } catch { coordination.endCycle(discardResume:true) }
+ }
+ func refreshAvailableUpdate() {
+  available=app?.settings.automaticUpdateChecks==true ? try? schedule.availableUpdate(installedBuild:installedBuild) : nil
  }
  func checkForUpdates() {
   guard let app,!app.quitting else { return }

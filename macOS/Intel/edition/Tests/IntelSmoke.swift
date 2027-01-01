@@ -19,12 +19,40 @@ import AppKit
         precondition(builtInUpdater.responds(to: NSSelectorFromString("updater:shouldProceedWithUpdate:updateCheck:error:")))
         precondition(MacUpdateChannel.identifier == "local.jeff.idleminer.intel")
         precondition(MacUpdateChannel.feed == "https://idleminer.app/updates/intel-appcast.xml")
+        let current = "https://idleminer.app/downloads/v1.9.7/Idle-Miner-1.9.7-Intel-Monterey-b20.dmg"
+        precondition(MacUpdateChannel.accepts(url: URL(string: current), version:"1.9.7",build:"20"))
         let url = "https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Intel-Monterey-b19.dmg"
         precondition(MacUpdateChannel.accepts(url: URL(string: url), version:"1.9.6",build:"19"))
         for bad in [url.replacingOccurrences(of:"Intel-Monterey-b19",with:"macOS"),url.replacingOccurrences(of:"b19",with:"b20"),url+"?archive=macOS",url.replacingOccurrences(of:"https:",with:"http:"),url.replacingOccurrences(of:"idleminer.app",with:"example.org")] {
             precondition(!MacUpdateChannel.accepts(url:URL(string:bad),version:"1.9.6",build:"19"))
         }
         print("PASS: Intel-only signed update route and Sparkle validation delegate")
+        // No network or notification authorization in this fixture. An available
+        // update must still reach every user-visible menu, even with the icon off.
+        let updateAction=#selector(checkForUpdates)
+        let applicationMenu=NSApp.mainMenu!.items[0].submenu!
+        let dockMenu=applicationDockMenu(NSApp)!
+        let menus=[applicationMenu,dockMenu,unifiedMenu!]
+        func checkTitles(_ title:String) {
+         for menu in menus {
+          let commands=menu.items.filter{$0.action==updateAction}
+          precondition(commands.count==1 && commands[0].title==title && commands[0].target===self,"Missing update action or stale title")
+         }
+        }
+        checkTitles("Check for Updates…")
+        let previous=settings
+        settings.showMenuBar=false;settings.showDock=true;settings.automaticUpdateChecks=true
+        applyVisibility()
+        let store=AutomaticUpdateStore(base:baseFolder)
+        _=try! store.recordAvailable(AvailableUpdate(version:"2.0",build:100),installedBuild:20,markNotified:false)
+        menuWillOpen(applicationMenu)
+        precondition(!statusItem.isVisible)
+        checkTitles("Update Available · 2.0…")
+        precondition(applicationDockMenu(NSApp)?.item(withTitle:"Update Available · 2.0…")?.action==updateAction)
+        try! store.clearAvailable()
+        menuWillOpen(applicationMenu)
+        checkTitles("Check for Updates…")
+        settings=previous;applyVisibility();updateStatistics()
         showSettings()
         precondition(automaticUpdateCheck.state == .off && !automaticUpdateFrequency.isEnabled)
         precondition(automaticUpdateFrequency.itemTitles == ["Daily","Weekly"])
@@ -32,6 +60,12 @@ import AppKit
         window?.orderOut(nil)
         showAbout()
         precondition(aboutWindow?.isVisible == true)
+        let about=aboutWindow!.contentView!
+        about.layoutSubtreeIfNeeded()
+        let stack=about.subviews.first as! NSStackView
+        let labels=stack.arrangedSubviews.compactMap { ($0 as? NSTextField)?.stringValue }
+        precondition(labels.contains("By Jeffry Zander") && labels.contains("© 2026–2027 Jeffry Zander"))
+        precondition(stack.frame.minY>=0 && stack.frame.maxY<=about.bounds.height)
         aboutWindow?.orderOut(nil)
         showStatistics()
         precondition(statsWindow?.window.isVisible == true)

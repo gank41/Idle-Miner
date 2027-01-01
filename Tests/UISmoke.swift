@@ -23,6 +23,32 @@ class SmokeApp:MinerApp {
   loginManager=FakeLoginItem()
   super.applicationDidFinishLaunching(n)
   precondition(self.statusItem.menu?.items.first?.title.contains("LTC")==true,"Shared menu must begin with a currency submenu, not the old top-level summary")
+  // No network or notification authorization in this fixture. An available
+  // update must still reach every user-visible menu, even with the icon off.
+  let updateAction=#selector(checkForUpdates)
+  let applicationMenu=NSApp.mainMenu!.items[0].submenu!
+  let dockMenu=applicationDockMenu(NSApp)!
+  let menus=[applicationMenu,dockMenu,unifiedMenu!]
+  func checkTitles(_ title:String) {
+   for menu in menus {
+    let commands=menu.items.filter{$0.action==updateAction}
+    precondition(commands.count==1 && commands[0].title==title && commands[0].target===self,"Missing update action or stale title")
+   }
+  }
+  checkTitles("Check for Updates…")
+  let previous=settings
+  settings.showMenuBar=false;settings.showDock=true;settings.automaticUpdateChecks=true
+  applyVisibility()
+  let store=AutomaticUpdateStore(base:baseFolder)
+  _=try! store.recordAvailable(AvailableUpdate(version:"2.0",build:100),installedBuild:20,markNotified:false)
+  menuWillOpen(applicationMenu)
+  precondition(!statusItem.isVisible)
+  checkTitles("Update Available · 2.0…")
+  precondition(applicationDockMenu(NSApp)?.item(withTitle:"Update Available · 2.0…")?.action==updateAction)
+  try! store.clearAvailable()
+  menuWillOpen(applicationMenu)
+  checkTitles("Check for Updates…")
+  settings=previous;applyVisibility();updateStatistics()
   showSettings()
   blockForUpdate=true
   let beforeUpdateError=formError.stringValue
@@ -166,6 +192,7 @@ class SmokeApp:MinerApp {
    let labels=stack.arrangedSubviews.compactMap{$0 as? NSTextField}
    precondition(labels.allSatisfy{$0.alignment == .center},"About labels must be centered")
    precondition(labels.map(\.stringValue).contains("By Jeffry Zander"),"Missing byline")
+   precondition(labels.map(\.stringValue).contains("© 2026–2027 Jeffry Zander"),"Missing copyright")
    precondition(stack.frame.minY>=0 && stack.frame.maxY<=about.contentView!.bounds.height,"About clipped")
    precondition(self.boostItem.submenu?.items.map(\.tag)==TimedBoost.durations,"Missing boost durations")
    self.boost=TimedBoost(minutes:15,now:BoostClock.now-901); self.tick()

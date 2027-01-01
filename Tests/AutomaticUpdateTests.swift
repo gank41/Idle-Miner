@@ -50,6 +50,30 @@ import Foundation
   expect(try state.recordAvailable(release,installedBuild:14)==false,"transient feed regression must not duplicate notification")
   expect(try state.recordAvailable(AvailableUpdate(version:"1.9.4",build:16),installedBuild:14),"newer release should notify")
   expect(try state.recordAvailable(release,installedBuild:14)==false,"an older signed release must not cause a repeated alert")
+  let shared=root.appendingPathComponent("shared")
+  let intel=AutomaticUpdateStore(base:shared,edition:.intel)
+  let silicon=AutomaticUpdateStore(base:shared,edition:.appleSilicon)
+  let intelBuild=AvailableUpdate(version:"1.9.6",build:19)
+  expect(try intel.claimDue(enabled:true,frequency:"weekly",now:100),"Intel starts its weekly interval")
+  expect(try intel.recordAvailable(intelBuild,installedBuild:18),"Intel can notify for its release")
+  expect(try silicon.availableUpdate(installedBuild:18)==nil,"Intel-only release never appears on Apple silicon")
+  expect(try silicon.claimDue(enabled:true,frequency:"weekly",now:101),"Silicon gets its own interval")
+  let both=AvailableUpdate(version:"1.9.7",build:20)
+  expect(try silicon.recordAvailable(both,installedBuild:18),"Silicon can notify")
+  expect(try intel.availableUpdate(installedBuild:18)==intelBuild,"An independent check preserves Intel availability")
+  expect(try intel.recordAvailable(both,installedBuild:19),"Same build number still notifies on Intel")
+  for edition in [MacUpdateEdition.intel,.appleSilicon] {
+   let peer=AutomaticUpdateStore(base:shared,edition:edition)
+   expect(try !peer.claimDue(enabled:true,frequency:"weekly",now:102),"Another currency shares its edition's schedule")
+   expect(try !peer.recordAvailable(both,installedBuild:18),"Each edition shares its notification record")
+  }
+  try intel.clearAvailable()
+  expect(try silicon.availableUpdate(installedBuild:18)==both,"Clearing the Intel cache leaves Apple silicon unchanged")
+  #if arch(x86_64)
+  expect(try AutomaticUpdateStore(base:shared).availableUpdate(installedBuild:18)==nil,"x86_64 defaults to Intel")
+  #else
+  expect(try AutomaticUpdateStore(base:shared).availableUpdate(installedBuild:18)==both,"arm64 defaults to Apple silicon")
+  #endif
   let settingsURL=root.appendingPathComponent("settings.json")
   var initial=Settings();initial.startMiningAtLogin=true
   try initial.save(to:settingsURL,startMiningAtLoginChange:true)

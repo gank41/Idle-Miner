@@ -33,6 +33,13 @@ import Foundation
     try second.send(btc,action:"start",now:105)
     try second.send(btc,action:"stop",now:106)
     expect(first.commands(coin:"BTC",now:107).map(\.action)==["start","stop"],"rapid start then stop preserves the user's final intent")
+    let requested=Date().timeIntervalSince1970
+    expect(first.permitsGroupLaunch(requested,coin:"BTC"),"fresh user intent can start")
+    try MiningStops(base:root).record(coin:"ETH")
+    expect(!second.permitsGroupLaunch(requested,coin:"ETH") && first.permitsGroupLaunch(requested,coin:"BTC"),"a single stop applies to just that currency")
+    try second.recordStopAll()
+    expect(!first.permitsGroupLaunch(requested,coin:"BTC"),"a later Stop All wins even in another currency")
+    expect(!first.permitsGroupLaunch(requested,now:requested+31),"stale requests stay off")
     let attrs=try FileManager.default.attributesOfItem(atPath:root.appendingPathComponent("SharedMenu/snapshot-default.json").path)
     expect(attrs[.posixPermissions] as? Int==0o600,"status files remain private")
     print("PASS: single icon election, owner failover, per-currency freshness, targeted commands, timers, replay and privacy")

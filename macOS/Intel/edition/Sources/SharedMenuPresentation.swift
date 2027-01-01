@@ -13,10 +13,12 @@ extension MinerApp {
   let incoming=sharedMenuStore?.commands(coin:settings.coin) ?? []
   for command in incoming {
    if quitting { break }
-   performCurrencyCommand(command.action,minutes:command.minutes)
+   if command.action=="startConfigured" { startConfiguredCurrency(requested:command.created) }
+   else { performCurrencyCommand(command.action,minutes:command.minutes) }
   }
  }
  func refreshSharedMenu(level:String,lines:[String]) {
+  refreshUpdateMenuTitles()
   if sharedMenuStore==nil { sharedMenuStore=try? SharedMenuStore(base:baseFolder,profile:profileName) }
   guard let store=sharedMenuStore else {
    statusItem.menu=profileMenu
@@ -62,7 +64,6 @@ extension MinerApp {
   let overall=selected.values.contains{$0.level=="issue"} ? "issue" : selected.values.contains{$0.level=="working"} ? "working" : "inactive"
   setStatusIcon(overall)
   statusItem.button?.toolTip="Idle Miner · \(selected.count) currency instance\(selected.count==1 ? "":"s") · open for per-currency status"
-  rootUpdateItem?.title=builtInUpdater.menuTitle
  }
  // Only the menu owner renders the combined status. A local pause must
  // never overwrite another currency's error or working indicator.
@@ -99,13 +100,16 @@ extension MinerApp {
    sharedCurrencyRows[coin]=row;menu.addItem(row)
   }
   menu.addItem(.separator());_=add("Settings…",#selector(showSettings),key:",",to:menu)
-  rootUpdateItem=add(builtInUpdater.menuTitle,#selector(checkForUpdates),to:menu)
+  addUpdateItem(to:menu)
   _=add("Wallet & Payout Help",#selector(showHelp),to:menu);_=add("About Idle Miner",#selector(showAbout),to:menu)
   menu.addItem(.separator());_=add("Start All Mining",#selector(startAllCurrencies),to:menu);_=add("Stop All Mining",#selector(stopAllCurrencies),to:menu);_=add("Quit Idle Miner",#selector(quitAllCurrencies),key:"q",to:menu)
   unifiedMenu=menu;statusItem.menu=menu
  }
  @objc func currencyMenuAction(_ item:NSMenuItem) {
   guard let target=item.representedObject as? CurrencyMenuAction else { return }
+  // Record before IPC, including when a peer is in the middle of reopening
+  // and has not published a menu snapshot yet.
+  if target.action=="stop" { recordUserStop(coin:target.coin) }
   if let peer=target.peer {
    if peer.profile==profileName { performCurrencyCommand(target.action,minutes:target.minutes) }
    else { do { try sharedMenuStore?.send(peer,action:target.action,minutes:target.minutes) } catch { alert(error.localizedDescription) } }
@@ -119,7 +123,6 @@ extension MinerApp {
   switch action {
   case "stats":showStatistics()
   case "start":startMining()
-  case "startConfigured":startConfiguredCurrency()
   case "stop":stopMining()
   case "boost":if let minutes=minutes,TimedBoost.durations.contains(minutes) { beginBoost(minutes:minutes) }
   case "endBoost":endBoost()
@@ -130,11 +133,11 @@ extension MinerApp {
   default:break
   }
  }
- func startConfiguredCurrency() {
+ func startConfiguredCurrency(requested:TimeInterval) {
   guard !quitting,!enabled,!pendingRestart,benchmarkDeadline==nil,
    let saved=try? Settings.load(from:settingsURL),saved.wallets[settings.coin]==settings.address,
    Wallet.valid(settings.address,coin:settings.coin) else { return }
-  startMining()
+  startMiningIfPermitted(requested:requested)
  }
  @objc func startAllCurrencies() {
   guard !quitting,!updateBlocksMining else { return }
@@ -145,11 +148,20 @@ extension MinerApp {
   let requested=Date().timeIntervalSince1970
   for coin in currencies { openCurrencyInstance(coin,startMining:true,showStats:false,groupStart:requested) }
  }
+ func recordUserStop(coin:String?=nil) {
+  do { try MiningStops(base:baseFolder).record(coin:coin) }
+  catch {
+   let build=Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? ""
+   try? UpdateResumeStore(base:baseFolder).discardAfterFailedStop(bundleURL:Bundle.main.bundleURL,sourceBuild:build)
+   // A modal warning must never delay the local stop.
+   let message="Could not cancel currencies still opening. \(error.localizedDescription)"
+   DispatchQueue.main.async { [weak self] in self?.alert(message) }
+  }
+ }
  @objc func stopAllCurrencies() {
-  do { try sharedMenuStore?.recordStopAll() }
-  catch { alert("Could not cancel currencies still opening. \(error.localizedDescription)") }
+  recordUserStop()
   for peer in sharedMenuStore?.snapshots() ?? [] where peer.profile != profileName { try? sharedMenuStore?.send(peer,action:"stop") }
-  stopMining()
+  stopSession()
  }
  @objc func quitAllCurrencies() {
   for peer in sharedMenuStore?.snapshots() ?? [] where peer.profile != profileName { try? sharedMenuStore?.send(peer,action:"quit") }

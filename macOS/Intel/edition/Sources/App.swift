@@ -9,7 +9,8 @@ import AppKit
  var folder:URL { profileName=="default" ? baseFolder : baseFolder.appendingPathComponent("Profiles/\(profileName)",isDirectory:true) }
  var coordinator:ProfileCoordinator?
  var sessionClock=SessionClock()
- var pendingRestart=false
+ private var intentSince=Date().timeIntervalSince1970
+ var pendingRestart=false { didSet { if pendingRestart && !oldValue { intentSince=Date().timeIntervalSince1970 } } }
  var ignoreEngineOutput=false
  var lastSettingsData:Data?
  var sharedMenuStore:SharedMenuStore?
@@ -17,7 +18,7 @@ import AppKit
  var unifiedMenu:NSMenu?
  var sharedCurrencyRows=[String:NSMenuItem]()
  var sharedRemoteSummaries=[String:MenuSummary]()
- var rootUpdateItem:NSMenuItem?
+ let updateMenuItems=NSHashTable<NSMenuItem>.weakObjects()
  var sharedMenuSignature=""
  var sharedMenuTracking=false
  var sharedCurrencyLevels=[String:String]()
@@ -47,8 +48,12 @@ import AppKit
  var aboutWindow:NSWindow?
  var timer:Timer?
  var activity:NSObjectProtocol?
- var enabled=false
- var automaticMiningIntent:Bool { (enabled || pendingRestart) && benchmarkDeadline==nil }
+ var enabled=false { didSet { if enabled && !oldValue { intentSince=Date().timeIntervalSince1970 } } }
+ var automaticMiningIntent:Bool {
+  // Stop All may already have been issued by another controller even though
+  // its stop command is still waiting in this profile's inbox at termination.
+  (enabled || pendingRestart) && benchmarkDeadline==nil && MiningStops(base:baseFolder).permits(intentSince,coin:settings.coin)
+ }
  var desiredThreads=0
  var loadGovernor=LoadGovernor()
  var quitting=false
@@ -80,6 +85,7 @@ import AppKit
  let formError=NSTextField(wrappingLabelWithString:"")
  var settingsURL:URL { baseFolder.appendingPathComponent("settings.json") }
  func applicationDidFinishLaunching(_ notification:Notification) {
+  if defersProfileLaunch { NSApp.terminate(nil);return }
   do { coordinator=try ProfileCoordinator(base:baseFolder,profile:profileName) }
   catch {
    if ProfileCoordinator.existingPID(base:baseFolder,profile:profileName)==nil { alert(error.localizedDescription) }
@@ -139,9 +145,8 @@ import AppKit
      let minutes=Int(argument.dropFirst("--boost-minutes=".count)), TimedBoost.durations.contains(minutes) {
    beginBoost(minutes:minutes)
   } else if let argument=CommandLine.arguments.first(where:{$0.hasPrefix("--start-configured-mining=")}),
-     let requested=TimeInterval(argument.dropFirst("--start-configured-mining=".count)),
-     sharedMenuStore?.permitsGroupLaunch(requested)==true {
-   startConfiguredCurrency()
+     let requested=TimeInterval(argument.dropFirst("--start-configured-mining=".count)) {
+   startConfiguredCurrency(requested:requested)
   } else if CommandLine.arguments.contains("--start-mining") { startMining() }
 
   if CommandLine.arguments.contains("--show-stats") { showStatistics() }
@@ -149,14 +154,9 @@ import AppKit
  }
  func menuWillOpen(_ menu:NSMenu) {
   refreshSharedSettings()
+  builtInUpdater.refreshAvailableUpdate()
   if menu === unifiedMenu { sharedMenuTracking=true }
   updateStatistics()
- }
- func restoreAfterUpdate(_ plan:UpdateResumePlan) {
-  if plan.currencies[settings.coin]==true { startMining() }
-  for coin in Settings.coins where coin != settings.coin && plan.currencies[coin] != nil {
-   openCurrencyInstance(coin,startMining:plan.currencies[coin]==true,showStats:false)
-  }
  }
  func makeMenus() {
   let main=NSMenu(); let edit=NSMenu(title:"Edit"); let editItem=NSMenuItem(); editItem.submenu=edit
@@ -200,7 +200,7 @@ import AppKit
   addCurrencyMenus(to:appMenu)
   _=add("Settings…",#selector(showSettings),key:",",to:appMenu)
   _=add("About Idle Miner",#selector(showAbout),to:appMenu)
-  _=add("Check for Updates…",#selector(checkForUpdates),to:appMenu)
+  appMenu.delegate=self;addUpdateItem(to:appMenu)
   appMenu.addItem(.separator())
   _=add("Start All Mining",#selector(startAllCurrencies),to:appMenu)
   _=add("Stop All Mining",#selector(stopAllCurrencies),to:appMenu)
@@ -210,11 +210,17 @@ import AppKit
  @discardableResult func add(_ title:String,_ action:Selector,key:String="",to menu:NSMenu)->NSMenuItem {
   let item=NSMenuItem(title:title,action:action,keyEquivalent:key); item.target=self; menu.addItem(item); return item
  }
- @objc func startMining() {
+ @objc func startMining() { startMiningIfPermitted() }
+ func startMiningIfPermitted(requested:TimeInterval?=nil) {
   guard !updateBlocksMining else { return }
   guard !enabled,benchmarkDeadline==nil,!engine.running else { return }
   guard Wallet.valid(settings.address,coin:settings.coin) else { showSettings(); formError.stringValue="Paste your public \(settings.coin) Receive address, then save."; return }
   guard coordinator?.claimCoin(settings.coin) != false else { alert("Another Idle Miner instance is already mining \(settings.coin). Stop it or select a different currency.");return }
+  // Wallet validation and the shared coin lease can take time. Check the
+  // original group/relaunch request immediately before enabling work.
+  if let requested,sharedMenuStore?.permitsGroupLaunch(requested,coin:settings.coin) != true {
+   coordinator?.releaseCoin();return
+  }
   sessionClock.begin();pendingRestart=false
   loadGovernor.reset(); localStats.reset(); enabled=true; boost=nil; fatalError=nil; benchmarkDeadline=nil; accepted=0; rate="—"; tick()
  }
@@ -232,6 +238,11 @@ import AppKit
  }
  @objc func endBoost() { boost=nil; tick() }
  @objc func stopMining() {
+  recordUserStop(coin:settings.coin)
+  stopSession()
+ }
+ // Installer preparation stops workers without changing the user's intent.
+ func stopSession() {
   pendingRestart=false;sessionClock.stop();fatalError=nil;enabled=false;boost=nil;benchmarkDeadline=nil;engine.stop()
   if !engine.running { coordinator?.releaseCoin() };tick()
  }
@@ -350,6 +361,7 @@ import AppKit
    let build=Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "unknown"
    centered("Idle Miner",size:24,bold:true)
    centered("By Jeffry Zander",size:14)
+   centered("© 2026–2027 Jeffry Zander",secondary:true)
    centered("Version \(version) (\(build)) · Intel",secondary:true)
    centered("A miner that yields to your Mac.",size:13)
    centered("CPU mining: RandomX / Monero\nPayouts: selected coin through unMineable")

@@ -49,7 +49,9 @@ enum UpdateReleaseNotes {
   if discardResume || !resumeArmed { try? resume.cancel() }
   engineLeases.removeAll();updateLease=nil;isPreparing=false;resumePIDs=nil
  }
- func captureResume(profile:String,coin:String,enabled:Bool,targetBuild:String,targetVersion:String)throws {
+ // Read the controller's intent after the transaction begins so a Stop All
+ // issued while enumerating peer processes cannot fall between the two.
+ func captureResume(profile:String,coin:String,enabled:@autoclosure ()->Bool,targetBuild:String,targetVersion:String)throws {
   guard updateLease != nil else { throw MinerError.message("The update session ended.") }
   if resumePIDs != nil { return }
   let peers=matchingPeers()
@@ -62,7 +64,7 @@ enum UpdateReleaseNotes {
   let build=Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? ""
   try resume.begin(bundleURL:Bundle.main.bundleURL,sourceBuild:build,targetBuild:targetBuild,targetVersion:targetVersion,primaryProfile:profile,expected:expected)
   resumePIDs=pids
-  try resume.acknowledge(bundleURL:Bundle.main.bundleURL,sourceBuild:build,profile:profile,pid:getpid(),coin:coin,enabled:enabled)
+  try resume.acknowledge(bundleURL:Bundle.main.bundleURL,sourceBuild:build,profile:profile,pid:getpid(),coin:coin,enabled:enabled())
  }
  func finalizeResume()throws { try resume.finalize() }
  func armResume()throws { try resume.arm();resumeArmed=true }
@@ -82,10 +84,11 @@ enum UpdateReleaseNotes {
    while true {
     try Task.checkCancellation()
     let peers=runningPeers?() ?? matchingPeers()
-    if let known=resumePIDs,!Set(peers.map{$0.processIdentifier}).isSubset(of:known) {
-     throw MinerError.message("Another Idle Miner window opened during the update. The update was cancelled; try again.")
+    // An in-flight launch can briefly appear in NSWorkspace before it sees
+    // the receipt and exits. Wait for it, never terminate an unknown process.
+    for peer in peers where resumePIDs?.contains(peer.processIdentifier) != false && asked.insert(peer.processIdentifier).inserted {
+     _=peer.terminate()
     }
-    for peer in peers where asked.insert(peer.processIdentifier).inserted { _=peer.terminate() }
     if peers.isEmpty && !isEngineRunning() {
      // Retain all five locks together until Sparkle takes over. A newly opened
      // profile cannot launch a worker in the gap before application exit.

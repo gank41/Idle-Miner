@@ -4,6 +4,9 @@ import Darwin
 struct UpdateResumePlan {
  let primaryCoin:String
  let currencies:[String:Bool]
+ // Start the short peer-launch window when the receipt is consumed. Approval
+ // itself can be much older after a long, successful download.
+ let requested:TimeInterval
 }
 
 // Only a successful Sparkle relaunch arms this short-lived receipt. It contains
@@ -24,10 +27,11 @@ final class UpdateResumeStore {
   var finalized:Bool
   var armed:Bool
  }
+ private let base:URL
  private let directory:URL
  private var receiptURL:URL { directory.appendingPathComponent("receipt.json") }
  private var transaction:UUID?
- init(base:URL) { directory=base.appendingPathComponent("UpdateResume",isDirectory:true) }
+ init(base:URL) { self.base=base;directory=base.appendingPathComponent("UpdateResume",isDirectory:true) }
  private static func path(_ url:URL)->String { url.resolvingSymlinksInPath().standardizedFileURL.path }
  private func failure()->Error { MinerError.message("The update's previous mining state could not be captured safely. The update was cancelled. Try again after closing other Idle Miner windows.") }
  private func check(_ url:URL,directory:Bool)throws {
@@ -127,6 +131,23 @@ final class UpdateResumeStore {
    return r.id
   }
  }
+ // During a download the update controller still owns its profile. After
+ // arming, the broker can replace the app even after that controller exits.
+ func defersProfileLaunch(bundleURL:URL,build:String,now:Date=Date())->Bool {
+  guard FileManager.default.fileExists(atPath:receiptURL.path) else { return false }
+  return (try? locked {
+   guard let r=try read(now:now),r.bundlePath==Self.path(bundleURL),r.sourceBuild==build else { return false }
+   return r.armed || ProfileCoordinator.existingPID(base:base,profile:r.primaryProfile)==r.expected[r.primaryProfile]
+  }) ?? false
+ }
+ // If a user stop cannot be persisted, fail closed for this installation.
+ // Its controller will cancel at the next handoff step rather than resume.
+ func discardAfterFailedStop(bundleURL:URL,sourceBuild:String)throws {
+  try locked {
+   guard let r=try read(now:nil),r.bundlePath==Self.path(bundleURL),r.sourceBuild==sourceBuild else { return }
+   try FileManager.default.removeItem(at:receiptURL)
+  }
+ }
  func discard(capability:UUID)throws {
   try locked {
    if let r=try read(now:nil),r.id==capability { try FileManager.default.removeItem(at:receiptURL) }
@@ -134,14 +155,19 @@ final class UpdateResumeStore {
  }
  func consume(bundleURL:URL,build:String,version:String,loginLaunch:Bool,capability:UUID?=nil,now:Date=Date())throws->UpdateResumePlan? {
   try locked {
-   guard let r=try read(now:now),r.bundlePath==Self.path(bundleURL) else { return nil }
-   // Delete under the same lock before any launch side effect: no later manual
-   // launch can replay this state, including after a crash during restoration.
+   guard let r=try read(now:now),r.bundlePath==Self.path(bundleURL),!loginLaunch,
+         capability==r.id,r.armed,r.targetBuild==build,r.targetVersion==version,
+         let primary=r.states[r.primaryProfile] else { return nil }
+   // Only the intended relaunch retires the receipt, under the same lock and
+   // before any launch side effect. Another currency may still be opening.
    try FileManager.default.removeItem(at:receiptURL)
-   guard !loginLaunch,capability==r.id,r.armed,r.targetBuild==build,r.targetVersion==version,let primary=r.states[r.primaryProfile] else { return nil }
+   let stops=MiningStops(base:base)
    var currencies=[String:Bool]()
-   for state in r.states.values { currencies[state.coin]=(currencies[state.coin] ?? false) || state.enabled }
-   return UpdateResumePlan(primaryCoin:primary.coin,currencies:currencies)
+   for state in r.states.values {
+    let resume=state.enabled && stops.permits(r.created.timeIntervalSince1970,coin:state.coin)
+    currencies[state.coin]=(currencies[state.coin] ?? false) || resume
+   }
+   return UpdateResumePlan(primaryCoin:primary.coin,currencies:currencies,requested:now.timeIntervalSince1970)
   }
  }
 }

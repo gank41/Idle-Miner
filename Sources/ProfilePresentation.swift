@@ -44,7 +44,7 @@ extension MinerApp {
   if settings.coin==coin {
    if boostMinutes != nil { performCurrencyCommand("boost",minutes:boostMinutes) }
    else if startMining {
-    if groupStart != nil { startConfiguredCurrency() }
+    if let requested=groupStart { startConfiguredCurrency(requested:requested) }
     else { self.startMining() }
    }
    if showSettings { self.showSettings() } else if showStats { showStatistics() };return
@@ -54,10 +54,13 @@ extension MinerApp {
   if let peer=sharedMenuStore?.snapshots().filter({$0.coin==coin}).max(by:{$0.rank<$1.rank}) {
    do {
     if let minutes=boostMinutes { try sharedMenuStore?.send(peer,action:"boost",minutes:minutes) }
-    else if startMining { try sharedMenuStore?.send(peer,action:groupStart == nil ? "start" : "startConfigured") }
+    else if startMining { try sharedMenuStore?.send(peer,action:groupStart == nil ? "start" : "startConfigured",now:groupStart ?? Date().timeIntervalSince1970) }
     if showStats || showSettings { try sharedMenuStore?.send(peer,action:showSettings ? "settings":"stats") }
    } catch { alert(error.localizedDescription) };return
   }
+  // Existing windows remain usable. Launching a new process during an
+  // approved installation could interfere with the updater's worker leases.
+  guard !defersProfileLaunch else { NSSound.beep();return }
   let now=ProcessInfo.processInfo.systemUptime
   pendingCurrencyLaunches=pendingCurrencyLaunches.filter{ $0.value.until>now }
   if pendingCurrencyLaunches.values.contains(where:{$0.coin==coin}) { return }
@@ -113,6 +116,8 @@ extension MinerApp {
   let menu=NSMenu();menu.autoenablesItems=false
   _=add("Mining Stats…",#selector(showStatistics),to:menu)
   _=add("Start Mining",#selector(startMining),to:menu);_=add("Stop Mining",#selector(stopMining),to:menu)
-  addCurrencyMenus(to:menu);_=add("Settings…",#selector(showSettings),to:menu);return menu
+  addCurrencyMenus(to:menu);_=add("Settings…",#selector(showSettings),to:menu)
+  builtInUpdater.refreshAvailableUpdate();addUpdateItem(to:menu)
+  return menu
  }
 }

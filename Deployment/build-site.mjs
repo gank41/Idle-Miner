@@ -59,6 +59,7 @@ const esc = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').repl
 const linkMap = new Map([
   ['HOWTO.md', '/guide.html'], ['PRIVACY.md', '/privacy.html'], ['BUILDING.md', '/building.html'],
   ['THIRD-PARTY-NOTICES.md', '/third-party-notices.html'], ['LICENSE', '/license.html'], ['README.md', '/'],
+  ['Linux/README.txt', 'https://github.com/gank41/Idle-Miner/blob/main/Linux/README.txt'],
   ['Deployment/README.md', 'https://github.com/gank41/Idle-Miner/blob/main/Deployment/README.md']
 ]);
 const renderer = new marked.Renderer();

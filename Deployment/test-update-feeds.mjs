@@ -136,6 +136,8 @@ length: ${xml.length}
   const mac = join(current, 'Idle-Miner-1.9-macOS.dmg'), macBytes = await readFile(mac);
   await rejects('archive-hash', () => writeFile(mac, 'tampered archive'), () => writeFile(mac, macBytes));
   await rejects('oversized-archive', () => truncate(mac, 25 * 1024 * 1024), () => writeFile(mac, macBytes));
+  assert.ok((await readFile(join(output, 'building.html'), 'utf8')).includes('href="https://github.com/gank41/Idle-Miner/blob/main/Linux/README.txt"'));
+  count++;
   const old = join(previous, 'Idle-Miner-1.8-Linux.tar.gz'), oldBytes = await readFile(old);
   await rejects('previous-hash', () => writeFile(old, 'tampered immutable archive'), () => writeFile(old, oldBytes));
   await rejects('missing-previous', undefined, undefined, baseArgs.slice(0, -2));

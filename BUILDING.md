@@ -58,8 +58,8 @@ See [Linux README](Linux/README.txt) for prerequisites and installed paths.
 
 The local release archive lives in `Installers/`, which is excluded from Git:
 
-- `Installers/CURRENT/` contains only the latest published release: the Mac DMG,
-  Linux installer archive, matching source archive, guide, license, and checksums.
+- `Installers/CURRENT/` contains only the latest published release. Keep both Mac DMGs,
+  the Linux installer, source archive, guide, license, signed Intel feed and checksums together.
 - `Installers/OLD/` contains all previous releases, draft packages, old app backups,
   source snapshots, and historical disk-image layouts. Keep distinct copies in
   named subfolders; never overwrite a published archive.
@@ -83,7 +83,7 @@ settings, logs, account balances, developer credentials or private audit records
 
 Version 1.9.3 (build 15) adds optional daily/weekly signed discovery and native update notifications, plus a branded updater that follows system appearance. Installation remains explicit; automatic checks must never prepare an installer or stop mining. Built-in updates retain the currency restoration added in 1.9.1. Mac embeds Sparkle 2.10.1 and requires its matching framework and tools under `Vendor/Sparkle`; retain Sparkle's license in the app. The pinned Ed25519 public key is in `macOS/Info.plist` and `Linux/update_public_key.txt`. Production signing uses the login Keychain account `local.jeff.idleminer.updates`; private key material must never be exported into the repository, a release archive, or a staging directory. Ordinary source builds do not need the private update-signing key.
 
-Record fresh results in [the 1.9.3 release notes](docs/releases/v1.9.3.md). Automated fixture checks establish signature rejection and installation policy behavior; they do not establish a successful live published update, administrator authorization, notarization, or native Asahi hardware operation.
+Record fresh results in [the 1.9.7 release notes](docs/releases/v1.9.7.md). Automated fixture checks establish signature rejection and installation policy behavior; they do not establish a successful live published update, administrator authorization, notarization, or native Asahi hardware operation.
 
 ## Website deployment
 

@@ -8,9 +8,10 @@ import ServiceManagement
 }
 @MainActor final class LoginStartupApp:MinerApp {
  var starts=0
+ var groupRequest:TimeInterval?
  var opened=[String:[String]]()
  override var statisticsNetworkingEnabled:Bool { false }
- override func startMining() { starts += 1 }
+ override func startMiningIfPermitted(requested:TimeInterval? = nil) { starts += 1; groupRequest=requested }
  override func alert(_ text:String) { print("FAIL: unexpected alert \(text)");exit(1) }
  override func applicationDidFinishLaunching(_ note:Notification) {
   let login=StartupLogin();login.launchedAtLogin = !CommandLine.arguments.contains("--manual")
@@ -18,7 +19,7 @@ import ServiceManagement
   profileLaunchHandler={ coin,args in self.opened[coin]=args }
   super.applicationDidFinishLaunching(note)
   if login.launchedAtLogin {
-   precondition(starts==1 && settings.coin=="BTC","actual controller starts selected configured coin")
+   precondition(starts==1 && groupRequest==nil && settings.coin=="BTC","actual controller starts selected configured coin")
    precondition(Set(opened.keys)==Set(["LTC","DOGE","ETH"]),"all remaining saved wallets opened once")
    for (coin,args) in opened { precondition(args==["--profile=\(coin)","--start-mining"],"children mine without recursive login or Stats flags") }
   } else {
@@ -29,6 +30,7 @@ import ServiceManagement
    let groupArguments=opened.values.compactMap{$0.first(where:{$0.hasPrefix("--start-configured-mining=")})}
    precondition(groupArguments.count==2 && Set(groupArguments).count==1,"children inherit the same explicit group request")
    let requested=TimeInterval(groupArguments[0].split(separator:"=")[1])!
+   precondition(groupRequest==requested,"Local and remote starts must share the same cancellation boundary")
    precondition(sharedMenuStore?.permitsGroupLaunch(requested)==true)
    stopAllCurrencies()
    precondition(sharedMenuStore?.permitsGroupLaunch(requested)==false,"Stop All also cancels late children")

@@ -355,6 +355,8 @@ def validate_resume(data,root,token,acknowledged=False):
  if type(data.get('schema')) is not int or data['schema']!=1 or data.get('token')!=token or not valid_token(token):raise ValueError('Invalid update handoff')
  created=data.get('created')
  if type(created) not in (int,float) or not 0<=time.time()-created<=RESUME_TTL:raise ValueError('Update handoff expired')
+ requested=data.get('requested',created)
+ if type(requested) not in (int,float) or not 0<requested<=created:raise ValueError('Invalid update request time')
  if data.get('root')!=str(Path(root).resolve()):raise ValueError('Update handoff belongs to another installation')
  for key in ('sourceBuild','targetBuild'):
   if type(data.get(key)) is not int or not 0<data[key]<2**31:raise ValueError('Invalid update build')
@@ -362,10 +364,13 @@ def validate_resume(data,root,token,acknowledged=False):
  if not valid_rows(data.get('targets'),acknowledged) or data.get('launcher') not in [r['profile'] for r in data['targets']]:raise ValueError('Invalid update currencies')
  return data
 
-def begin_resume(state,root,source_version,source_build,target_version,target_build,targets,launcher):
+def begin_resume(state,root,source_version,source_build,target_version,target_build,targets,launcher,requested=None):
  token=uuid.uuid4().hex
  rows=[{key:row[key] for key in ('profile','coin','pid','nonce')} for row in targets]
  request=dict(schema=1,token=token,root=str(Path(root).resolve()),created=time.time(),sourceVersion=source_version,sourceBuild=source_build,targetVersion=target_version,targetBuild=target_build,targets=rows,launcher=launcher)
+ # The download/build can take minutes. Keep its approval time independent
+ # of the short-lived shutdown and restart receipts.
+ request['requested']=request['created'] if requested is None else requested
  validate_resume(request,root,token)
  if installed_version(root)!=(source_version,source_build):raise ValueError('The installed app changed. Check for updates again.')
  write_private(resume_directory(state,token)/'request.json',request)
@@ -404,7 +409,7 @@ def finalize_resume(state,root,token,timeout=10):
 def publish_resume(state,root,plan):
  plan=validate_resume(plan,root,plan.get('token'),True)
  if installed_version(root)!=(plan['targetVersion'],plan['targetBuild']):raise ValueError('The installed update does not match the resume receipt')
- receipt=dict(plan,created=time.time(),remaining=[r['profile'] for r in plan['targets']],peersLaunched=False)
+ receipt=dict(plan,requested=plan.get('requested',plan['created']),created=time.time(),remaining=[r['profile'] for r in plan['targets']],peersLaunched=False)
  write_private(receipt_path(state,plan['token']),receipt)
  return receipt
 
@@ -430,7 +435,8 @@ def consume_resume(state,root,token,profile,version,build):
    data['remaining'].remove(profile)
    if data['remaining']:write_private(path,data)
    else:path.unlink()
-   return dict(coin=row['coin'],enabled=row['enabled'],peers=peers)
+   # Older helpers issued schema 1 receipts with only a publication time.
+   return dict(coin=row['coin'],enabled=row['enabled'],peers=peers,requested=data.get('requested',data['created']))
  except (OSError,ValueError,TypeError,KeyError,StopIteration):return None
 
 def discard_resume(state,token):
@@ -459,7 +465,7 @@ def helper_main(stage,root,state,workspace,token=None):
   replace_install(stage,root,state)
   if plan is not None:
    publish_resume(state,root,plan);resume=plan
-   message='Updated successfully. Previously enabled currencies have resumed their automatic mining settings. Stopped currencies remain stopped.'
+   message='Updated successfully. Open currencies will check their prior state and any Stop All command before resuming.'
  except Exception as exc:
   discard_resume(state,token);message='The update was not installed or could not resume automatically. '+str(exc)
  state=Path(state);result=state/'update-result.json'

@@ -43,6 +43,21 @@ class PoolAddressTests(unittest.TestCase):
    while not results and time.monotonic()<end:self.qt.processEvents();time.sleep(.01)
   self.assertTrue(results,'Worker must finish and publish an outcome')
   return results[0]
+ def test_opt_out_during_price_or_lookup_cancels_remaining_pool_requests(self):
+  for stop_after in (1,2):
+   with self.subTest(stop_after=stop_after):
+    results=[];calls=[];worker=Network();worker.ready.connect(results.append)
+    settings=dict(DEFAULTS,coin='LTC',address='LKDyUEtTR1HXamkiEphisSiBJu6o3ZPE34',pool_stats=True)
+    def fixture(url):
+     calls.append(url)
+     if len(calls)==stop_after:worker.cancel_pool()
+     if len(calls)==1:return {'data':{'base':'LTC','currency':'USD','amount':'64'}}
+     return {'success':True,'data':{'address':settings['address'],'uuid':'01234567-89ab-cdef-0123-456789abcdef'}}
+    with patch('network.get',side_effect=fixture):
+     worker.fetch('fixture',settings);end=time.monotonic()+3
+     while not results and time.monotonic()<end:self.qt.processEvents();time.sleep(.01)
+    self.assertEqual(len(calls),stop_after);self.assertTrue(results)
+    self.assertEqual(results[0]['price'],64);self.assertIsNone(results[0]['pool']);self.assertFalse(results[0]['errors'])
  def test_eth_provider_can_normalize_address_case(self):
   saved='0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'
   for reported in (saved,saved.lower(),'0x'+saved[2:].upper()):

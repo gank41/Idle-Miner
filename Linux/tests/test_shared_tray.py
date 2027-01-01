@@ -54,6 +54,23 @@ class SharedTrayTests(unittest.TestCase):
      write_json(x.directory/('command-'+filename+'.json'),dict(schema=1,profile='BTC',pid=os.getpid(),nonce=x.nonce,coin='BTC',action=action,time=timestamp))
     self.assertEqual(x.take_commands('BTC'),['start','stop'])
    finally:x.close();a.close()
+ def test_stop_all_cancels_delayed_actions_and_allows_a_later_explicit_start(self):
+  with tempfile.TemporaryDirectory() as d:
+   a=Coordinator(d,'BTC');x=SharedTray(d,a)
+   try:
+    a.update('BTC',0,4,8);x.publish('BTC',{'color':'gray','state':'Stopped'});target=x.snapshots()['BTC']
+    earlier=time.time()-2
+    self.assertTrue(x.permits_restart(earlier))
+    x.record_stop_all()
+    for command in ('start','start_configured','boost:15','show_log'):
+     self.assertTrue(x.send(target,command,earlier))
+    self.assertFalse(x.permits_restart(earlier))
+    self.assertEqual(x.take_commands('BTC'),['show_log'])
+    self.assertTrue(x.send(target,'start'))
+    self.assertEqual(x.take_commands('BTC'),['start'])
+    write_json(x.directory/'stop-all.json',{'time':'invalid'})
+    self.assertFalse(x.permits_restart(time.time()))
+   finally:x.close();a.close()
  def test_stop_and_quit_execute_last_when_created_times_tie(self):
   with tempfile.TemporaryDirectory() as d:
    a=Coordinator(d,'BTC');x=SharedTray(d,a)

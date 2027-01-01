@@ -1,5 +1,6 @@
-IDLE MINER 1.9.6 (BUILD 18) FOR LINUX
+IDLE MINER 1.9.7 (BUILD 20) FOR LINUX
 By Jeffry Zander
+© 2026–2027 Jeffry Zander
 
 INSTALL
 Boot Fedora / Fedora Asahi, Ubuntu or a recent Debian-family desktop.
@@ -30,6 +31,11 @@ currency is allowed; duplicate profile launches focus the existing window.
 Changing a running profile's address in another window stops that session.
 Stale settings dialogs merge only wallet/preference entries you changed.
 
+Turn off "Read earnings from unMineable using my public receive address"
+to clear pool balances and pool errors in every window. Each window ignores
+late pool replies when it picks up the change. Independent USD price updates
+continue. Turning earnings back on waits for a fresh pool response.
+
 RUNNING
 Start enables automatic mining: one thread while active, increasing after
 five minutes idle. Settings can pause completely while active. Boost runs
@@ -42,6 +48,9 @@ free memory to start; additional currencies need additional memory.
 Battery, heat, memory pressure and sustained CPU load can pause/back off
 mining. Thread changes reuse the running dataset; unexpected engine
 counts or an unconfirmed change stop mining safely.
+While fully stopped, each window checks sensors every 30 seconds and still
+checks for commands every second. Starting takes a fresh sample. The usual
+checks continue every second while enabled, even during an automatic pause.
 
 Stats include local session start date/time, session runtime (frozen on
 Stop), app uptime and hashing time. Hashing time counts fresh positive
@@ -107,7 +116,9 @@ for every mining supervisor to finish and replaces the app in its existing
 folder. After a successful update, each previously open currency returns to its
 exact enabled or stopped state. Enabled currencies use their normal idle and
 safety settings, including any automatic pause; manually stopped currencies
-stay stopped. Boost and offline benchmarks do not resume. Wallets, settings,
+stay stopped. Stop All Mining also cancels pending restarts during an
+update, including windows that reopen later. Boost and offline benchmarks
+do not resume. Wallets, settings,
 logs, desktop entries, and login preferences stay in place. The previous app
 folder is retained beside the installation for recovery; a failed replacement
 restores it and does not resume mining. A busy app or engine prevents replacement.
@@ -120,7 +131,8 @@ separate Start at Login and Start Mining preference in Settings.
 
 In the Idle Miner window menu or tray menu, Start All Mining enables
 every currency with a valid saved receive address. Stop All Mining stops
-all currency instances. All instances share your CPU budget and apply
+all currency instances, including pending launches and automatic currency
+switch restarts. All instances share your CPU budget and apply
 the usual idle, power, temperature and memory rules.
 
 Update checks contact https://idleminer.app/updates/stable.json and its

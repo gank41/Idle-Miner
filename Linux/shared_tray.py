@@ -122,19 +122,19 @@ class SharedTray:
     if previous is None or rank(data)>rank(previous):result[key]=data
    except (OSError,ValueError,TypeError,KeyError):continue
   return result
- def send(self,target,action):
+ def send(self,target,action,requested=None):
   if not valid_action(action) or target.get('profile') not in PROFILES or target.get('coin') not in COINS:return False
   if type(target.get('pid')) is not int or not re.fullmatch('[a-f0-9]{32}',str(target.get('nonce',''))):return False
   self.prune()
   if len(list(self.directory.glob('command-*.json')))>=32:return False
-  command=dict(schema=1,profile=target['profile'],pid=target['pid'],nonce=target['nonce'],coin=target['coin'],action=action,time=time.time())
+  command=dict(schema=1,profile=target['profile'],pid=target['pid'],nonce=target['nonce'],coin=target['coin'],action=action,time=time.time() if requested is None else requested)
   write_json(self.directory/('command-'+uuid.uuid4().hex+'.json'),command);return True
  def prune(self):
   for path in list(self.directory.glob('command-*.json'))[:128]:
    try:
     if not fresh(read_json(path).get('time'),10):path.unlink(missing_ok=True)
    except (OSError,ValueError,TypeError):path.unlink(missing_ok=True)
- def take_commands(self,coin):
+ def take_commands(self,coin,with_times=False):
   actions=[]
   for path in sorted(self.directory.glob('command-*.json'))[:32]:
    try:
@@ -142,19 +142,26 @@ class SharedTray:
     if data.get('profile')!=self.profile:continue
     path.unlink(missing_ok=True)
     if data.get('schema')!=1 or data.get('pid')!=os.getpid() or data.get('nonce')!=self.nonce or data.get('coin')!=coin or not fresh(data.get('time'),10):continue
-    if valid_action(data.get('action')):actions.append((data['time'],{'stop':1,'quit':2,'quit-update':2}.get(data['action'].split(':',1)[0],0),path.name,data['action']))
+    if not valid_action(data.get('action')):continue
+    if (data['action'] in ('start','start_configured') or data['action'].startswith('boost:')) and not self.permits_restart(data['time']):continue
+    actions.append((data['time'],{'stop':1,'quit':2,'quit-update':2}.get(data['action'].split(':',1)[0],0),path.name,data['action']))
    except (OSError,ValueError,TypeError):continue
-  self.prune();return [entry[3] for entry in sorted(actions)]
+  self.prune();return [(entry[3],entry[0]) if with_times else entry[3] for entry in sorted(actions)]
  def record_stop_all(self):
   write_json(self.directory/'stop-all.json',{'time':time.time()})
  def permits_group_launch(self,requested):
-  if not fresh(requested,30):return False
+  return fresh(requested,30) and self.permits_restart(requested)
+ def permits_restart(self,requested):
+  # Update receipts have their own short TTL, independent of download time.
+  if type(requested) not in (int,float) or not 0<requested<=time.time():return False
+  cutoff=self.stop_all_time()
+  return cutoff is not None and requested>cutoff
+ def stop_all_time(self):
   try:
-   data=read_json(self.directory/'stop-all.json')
-   cutoff=data.get('time')
-   return type(cutoff) in (int,float) and math.isfinite(cutoff) and requested>cutoff
-  except FileNotFoundError:return True
-  except (OSError,ValueError):return False
+   cutoff=read_json(self.directory/'stop-all.json').get('time')
+   return cutoff if type(cutoff) in (int,float) and math.isfinite(cutoff) else None
+  except FileNotFoundError:return 0
+  except (OSError,ValueError):return None
  def close(self):
   if self.closed:return
   self.path.unlink(missing_ok=True)

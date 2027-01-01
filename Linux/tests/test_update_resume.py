@@ -28,6 +28,21 @@ class ResumeTests(unittest.TestCase):
   for row,enabled in zip(self.rows[1:],[False,True,True]):
    item=self.consume(token,row['profile']);self.assertEqual(item['enabled'],enabled);self.assertEqual(item['coin'],row['coin']);self.assertEqual(item['peers'],[])
   self.assertEqual(self.wallet.read_bytes(),original)
+ def test_approval_time_survives_long_preparation_and_is_shared_by_all_profiles(self):
+  approved=time.time()-600
+  token=updates.begin_resume(self.state,self.root,'1.9',12,'1.9.1',13,self.rows,'default',approved)
+  self.acknowledge(token);receipt=self.install(token)
+  self.assertGreater(receipt['created'],approved+updates.RESUME_TTL)
+  for row in self.rows:self.assertEqual(self.consume(token,row['profile'])['requested'],approved)
+ def test_legacy_receipt_uses_original_publication_time_and_rejects_invalid_request(self):
+  token=self.begin();self.acknowledge(token);receipt=self.install(token)
+  path=updates.receipt_path(self.state,token)
+  for invalid in [True,None,-1,receipt['created']+1,'bad']:
+   updates.write_private(path,dict(receipt,requested=invalid))
+   self.assertIsNone(self.consume(token))
+  del receipt['requested'];updates.write_private(path,receipt)
+  self.assertEqual(self.consume(token)['requested'],receipt['created'])
+  self.assertEqual(self.consume(token,'LTC')['requested'],receipt['created'])
  def test_snapshot_enabled_is_not_used_and_manual_stop_before_ack_wins(self):
   token=self.begin();row=self.rows[0]
   self.assertTrue(updates.acknowledge_resume(self.state,self.root,token,row['profile'],row['pid'],row['nonce'],'DOGE',False))

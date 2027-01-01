@@ -31,3 +31,4 @@ done
 state=$(mktemp -d)
 trap 'rm -rf "$state"' EXIT
 IDLE_MINER_STATE="$state" "$out/IntelSmoke" "$resources"
+/usr/bin/python3 Tests/IntelSparkleIntegration.py

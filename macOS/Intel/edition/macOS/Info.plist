@@ -17,12 +17,26 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.9.6</string>
 	<key>CFBundleVersion</key>
-	<string>18</string>
+	<string>19</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>12.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
+	<key>SUFeedURL</key>
+	<string>https://idleminer.app/updates/intel-appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>eJ09A18pAdxNHEU6i9b1hp+tnJ5udezI9fJW5uH03D8=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
 </dict>
 </plist>

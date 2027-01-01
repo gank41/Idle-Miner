@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 out="${1:-$PWD/build}"
 resources="$out/Idle Miner.app/Contents/Resources"
 test -x "$resources/xmrig"
-compile=(swiftc -target x86_64-apple-macos12.0 -parse-as-library -module-cache-path "$out/cache" -framework AppKit -framework IOKit)
+compile=(swiftc -target x86_64-apple-macos12.0 -parse-as-library -module-cache-path "$out/cache" -framework AppKit -framework IOKit -F Vendor/Sparkle -framework Sparkle -Xlinker -rpath -Xlinker "$PWD/Vendor/Sparkle")
 common=(Sources/Core.swift Sources/ProfileCoordination.swift Sources/SessionClock.swift)
 runTest() {
   local name=$1
@@ -12,6 +12,10 @@ runTest() {
   "${compile[@]}" "${common[@]}" "$@" "Tests/$name.swift" -o "$out/$name"
   "$out/$name" "$resources"
 }
+runTest AutomaticUpdateTests Sources/UpdateCheckSchedule.swift
+runTest UpdateResumeTests Sources/UpdateResume.swift
+runTest BuiltInUpdatePolicyTests Sources/UpdateCoordination.swift Sources/UpdateResume.swift
+runTest BuiltInUpdateUISmoke Sources/UpdateCoordination.swift Sources/UpdateResume.swift Sources/UpdateUserDriver.swift
 runTest CoreTests
 runTest FeatureTests
 runTest StatsTests Sources/MiningStats.swift Sources/StatsService.swift

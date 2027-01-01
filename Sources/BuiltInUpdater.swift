@@ -2,6 +2,33 @@ import AppKit
 import Sparkle
 import UserNotifications
 
+// Use the architecture of this executable, including when testing under Rosetta.
+enum MacUpdateChannel {
+ #if arch(x86_64)
+ static let identifier="local.jeff.idleminer.intel"
+ static let feed="https://idleminer.app/updates/intel-appcast.xml"
+ #else
+ static let identifier="local.jeff.idleminer"
+ static let feed="https://idleminer.app/updates/appcast.xml"
+ #endif
+
+ static func accepts(url:URL?,version:String,build:String)->Bool {
+  guard version.range(of:#"^[0-9]+(?:\.[0-9]+){1,2}$"#,options:.regularExpression) != nil,
+        let number=Int(build),number>0,String(number)==build else { return false }
+  #if arch(x86_64)
+  let file="Idle-Miner-\(version)-Intel-Monterey-b\(build).dmg"
+  #else
+  let file="Idle-Miner-\(version)-macOS.dmg"
+  #endif
+  return url?.absoluteString=="https://idleminer.app/downloads/v\(version)/\(file)"
+ }
+
+ static func accepts(_ item:SUAppcastItem)->Bool {
+  item.signingValidationStatus == .succeeded && !item.isInformationOnlyUpdate &&
+   accepts(url:item.fileURL,version:item.displayVersionString,build:item.versionString)
+ }
+}
+
 @MainActor private final class UpdateNotifications:NSObject,UNUserNotificationCenterDelegate {
  private let center:UNUserNotificationCenter?
  var openUpdate:(()->Void)?
@@ -51,7 +78,7 @@ import UserNotifications
  var menuTitle:String { app?.settings.automaticUpdateChecks==true && available != nil ? "Update Available · \(available!.version)…":"Check for Updates…" }
  init(app:MinerApp) {
   self.app=app;coordination=UpdateInstallationCoordinator(base:app.baseFolder);schedule=AutomaticUpdateStore(base:app.baseFolder)
-  notifications=UpdateNotifications(enabled:app.automaticUpdateNetworkingEnabled && Bundle.main.bundleIdentifier=="local.jeff.idleminer")
+  notifications=UpdateNotifications(enabled:app.automaticUpdateNetworkingEnabled && Bundle.main.bundleIdentifier==MacUpdateChannel.identifier)
   let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "Unknown"
   let build=Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "Unknown"
   installedBuild=Int(build) ?? 0
@@ -63,7 +90,7 @@ import UserNotifications
   driver.installationFailed={ [weak self] in self?.coordination.endCycle(discardResume:true);_=self?.broker?.terminate() }
   driver.prepareForInstallation={ [weak self] in
    guard let self,let app=self.app else { throw MinerError.message("The update session ended. Check for updates again.") }
-   guard let item=self.driver.selectedUpdate else { throw MinerError.message("The update release information is unavailable.") }
+   guard let item=self.driver.selectedUpdate,MacUpdateChannel.accepts(item) else { throw MinerError.message("The update release information is unavailable.") }
    try self.coordination.captureResume(profile:app.profileName,coin:app.settings.coin,enabled:app.automaticMiningIntent,targetBuild:item.versionString,targetVersion:item.displayVersionString)
    try await self.coordination.prepare(stop:{app.stopMining()},isEngineRunning:{app.engine?.running ?? false})
    try self.coordination.finalizeResume()
@@ -143,7 +170,7 @@ import UserNotifications
  private func foundAutomaticUpdate(_ item:SUAppcastItem) {
   // Re-read consent after the request: another currency may have disabled it.
   guard let app,!app.quitting,let fresh=try? Settings.load(from:app.settingsURL),fresh.automaticUpdateChecks,
-        !item.isInformationOnlyUpdate,item.signingValidationStatus == .succeeded,let build=Int(item.versionString),build>installedBuild else { return }
+        MacUpdateChannel.accepts(item),let build=Int(item.versionString),build>installedBuild else { return }
   let update=AvailableUpdate(version:item.displayVersionString,build:build)
   guard update.valid else { return }
   do {
@@ -165,7 +192,12 @@ import UserNotifications
   }
  }
  func updaterShouldPromptForPermissionToCheck(forUpdates updater:SPUUpdater)->Bool { false }
- func feedURLString(for updater:SPUUpdater)->String? { "https://idleminer.app/updates/appcast.xml" }
+ func feedURLString(for updater:SPUUpdater)->String? { MacUpdateChannel.feed }
+ func updater(_ updater:SPUUpdater,shouldProceedWithUpdate item:SUAppcastItem,updateCheck:SPUUpdateCheck)throws {
+  guard MacUpdateChannel.accepts(item) else {
+   throw MinerError.message("This update could not be verified for this Mac edition. Your current app has not changed.")
+  }
+ }
  func feedParameters(for updater:SPUUpdater,sendingSystemProfile:Bool)->[[String:String]] { [] }
  func allowedSystemProfileKeys(for updater:SPUUpdater)->[String]? { [] }
  func updater(_ updater:SPUUpdater,mayPerform updateCheck:SPUUpdateCheck)throws {

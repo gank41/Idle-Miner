@@ -28,7 +28,8 @@ SIGN = ROOT / "Vendor/Sparkle/bin/sign_update"
 WORK = Path(tempfile.mkdtemp(prefix="idle-sparkle-integration-", dir="/private/tmp"))
 WALLET = "fake-public-wallet-preserved-outside-the-bundle\n"
 BUNDLE_ID = "local.jeff.idleminer.updatefixture." + uuid.uuid4().hex
-OVERALL_DEADLINE = time.monotonic() + 120
+INTEL = os.environ.get("IDLE_MINER_TEST_INTEL") == "1"
+OVERALL_DEADLINE = time.monotonic() + (240 if INTEL else 120)
 
 
 def run(*args, **kwargs):
@@ -66,7 +67,7 @@ def make_app(path, binary, public, feed, report, state, build, cancel=False):
         "CFBundleExecutable": "UpdaterFixture", "CFBundleIdentifier": BUNDLE_ID,
         "CFBundleName": "Updater Fixture", "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": "1.0", "CFBundleVersion": str(build),
-        "LSMinimumSystemVersion": "14.0", "LSUIElement": True,
+        "LSMinimumSystemVersion": "12.0" if INTEL else "14.0", "LSUIElement": True,
         "SUEnableAutomaticChecks": False, "SUAutomaticallyUpdate": False,
         "SUEnableSystemProfiling": False, "SURequireSignedFeed": True,
         "SUVerifyUpdateBeforeExtraction": True, "SUPublicEDKey": public,
@@ -230,7 +231,9 @@ def main():
     thread.start()
     try:
         sources = ["Core.swift", "ProfileCoordination.swift", "UpdateCoordination.swift", "UpdateUserDriver.swift", "UpdateResume.swift", "UpdateResumeBroker.swift"]
-        run("/usr/bin/swiftc", "-parse-as-library", "-module-cache-path", WORK / "swift-cache", "-framework", "AppKit", "-framework", "CryptoKit", "-F", ROOT / "Vendor/Sparkle", "-framework", "Sparkle", "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks", "-Xlinker", "-rpath", "-Xlinker", ROOT / "Vendor/Sparkle", *[ROOT / "Sources" / name for name in sources], ROOT / "Tests/SparkleInstallFixture.swift", "-o", binary)
+        run("/usr/bin/swiftc", *(["-target", "x86_64-apple-macos12.0"] if INTEL else []), "-parse-as-library", "-module-cache-path", WORK / "swift-cache", "-framework", "AppKit", "-framework", "CryptoKit", "-F", ROOT / "Vendor/Sparkle", "-framework", "Sparkle", "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks", "-Xlinker", "-rpath", "-Xlinker", ROOT / "Vendor/Sparkle", *[ROOT / "Sources" / name for name in sources], ROOT / "Tests/SparkleInstallFixture.swift", "-o", binary)
+        if INTEL:
+            run("/usr/bin/lipo", "-verify_arch", "x86_64", binary)
         run(binary, "--generate-key", key, public_file)
         assert key.stat().st_mode & 0o777 == 0o600
         public = public_file.read_text().strip()

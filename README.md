@@ -34,14 +34,14 @@
 
 ## Download Idle Miner
 
-**1.9.6 (build 18)** · [GitHub release notes](https://github.com/gank41/Idle-Miner/releases/tag/v1.9.6) · [Setup guide](HOWTO.md)
+**1.9.6** · Intel Mac build 19 · Apple silicon and Linux build 18 · [Release notes](https://idleminer.app/releases/v1.9.6) · [Setup guide](HOWTO.md)
 
-**Idle Miner now supports Intel Macs.** The new edition was tested on a 2013 Mac Pro running Monterey. This release also reduces disk writes, keeps the Mac menu bar icon red when another currency reports a problem, and improves Linux battery detection.
+**Intel Macs now have built-in updates.** If you have Intel build 18, replace it with build 19 once. You can then check for Intel releases from the ₿ menu. This release also reduces disk writes, keeps the Mac menu bar icon red when another currency reports a problem, and improves Linux battery detection.
 
 | Download | Requirements | Updates |
 | --- | --- | --- |
 | **[Apple silicon Mac ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-macOS.dmg)** | macOS 14 Sonoma or later | In the app |
-| **[Intel Mac ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Intel-Monterey.dmg)** | macOS 12 Monterey or later | Manual |
+| **[Intel Mac ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Intel-Monterey-b19.dmg)** | macOS 12 Monterey or later | In the app from build 19 |
 | **[Linux ↓](https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Linux.tar.gz)** | 64-bit ARM64 or x86_64 | In the app |
 
 **Which Mac do I have?** Open the Apple menu and choose [About This Mac](https://support.apple.com/en-us/116943). Look for **Chip** (Apple silicon) or **Processor** (Intel).
@@ -50,7 +50,7 @@
 
 **Linux installation.** Extract the archive, open Terminal in its folder and run `bash install.sh` as your desktop user. The installer builds locally and may request sudo for dependencies. See [Linux requirements](Linux/README.txt) for Fedora, Fedora Asahi, Ubuntu and Debian.
 
-[Apple silicon and Linux checksums](https://idleminer.app/downloads/v1.9.6/SHA256SUMS.txt) · [Intel Mac checksum](https://idleminer.app/downloads/v1.9.6/SHA256SUMS-Intel.txt)
+[Apple silicon and Linux checksums](https://idleminer.app/downloads/v1.9.6/SHA256SUMS.txt) · [Intel Mac checksum](https://idleminer.app/downloads/v1.9.6/SHA256SUMS-Intel-b19.txt)
 
 ## Your computer does the work. You stay in control.
 
@@ -70,7 +70,7 @@ Mining means using your CPU to perform calculations for a cryptocurrency network
 | **Timed Boost** | Try 15 or 30 minutes, or 1, 6, 12 or 24 hours. When the timer ends, return to automatic mode. |
 | **Mining Stats** | See recent hashrate, accepted/rejected shares, session start date, elapsed time, hashing time, app uptime, coin price and provider payout progress. |
 | **Your choice at login** | On Apple silicon and Linux, choose whether to open the app or also start mining at login. On Intel, use macOS Login Items to open the app with mining stopped. |
-| **Updates on your terms** | Apple silicon and Linux offer optional daily or weekly checks. You choose when to install. On Intel, download the latest Intel DMG and replace the app manually. |
+| **Updates on your terms** | Choose daily or weekly checks on Mac or Linux, or check manually. You decide when to install. |
 
 Each running currency needs its own roughly 2 GB RandomX dataset. More currencies need more memory, and the app can wait for sufficient free memory before starting. Idle Miner does not prevent system sleep.
 
@@ -130,13 +130,13 @@ On **Apple silicon and Linux**, **Start at Login** alone opens stopped. The sepa
 <details>
 <summary><strong>How do updates work?</strong></summary>
 
-**Intel Macs** use manual updates. Quit Idle Miner, open the new Intel DMG and drag Idle Miner into Applications to replace the old copy. Your settings and wallets stay in your user account. Reopen the app and start the currencies you want.
+**Upgrading from Intel build 18?** Install build 19 manually once. Quit Idle Miner, open the new Intel DMG and drag Idle Miner into Applications to replace the old copy. Your settings and wallets stay in your user account. Reopen the app and start the currencies you want.
 
-On **Apple silicon and Linux**, choose **Check for Updates…** to compare your version with the latest release. Release notes stay collapsed when you're current and open for available updates. Choose **Close** or **Download and Install Now**.
+On **Intel build 19 or later, Apple silicon and Linux**, choose **Check for Updates…** to compare your version with the latest release. Release notes stay collapsed when you're current and open for available updates. Choose **Close** or **Download and Install Now**.
 
-Authenticated updates replace the app in its existing location and preserve saved wallets and settings. Updates initiated by 1.9.1 or later restore previously enabled currencies, within normal idle and safety limits; manually stopped currencies remain stopped. The older 1.9 updater may reopen stopped for its first transition. On Apple silicon, choosing installation stops mining before downloading. Cancelling afterward leaves it stopped.
+Authenticated updates replace the app in its existing location and preserve saved wallets and settings. Updates initiated by Intel build 19 or later, or by version 1.9.1 or later on Apple silicon and Linux, restore enabled currencies within your usual idle and safety limits. Stopped currencies stay stopped. The older 1.9 updater may reopen stopped for its first transition. On Mac, choosing installation stops mining before downloading. Cancelling afterward leaves it stopped.
 
-Optional **Daily** or **Weekly** checks run while the app is open and can notify you when an update is available. They are off by default and never install automatically. On these platforms, version 1.8 and earlier need one manual installation of the current release to gain built-in updates.
+Optional **Daily** or **Weekly** checks run while the app is open and can notify you when an update is available. They are off by default and never install automatically. On Apple silicon and Linux, version 1.8 and earlier need one manual installation of the current release to gain built-in updates.
 
 </details>
 

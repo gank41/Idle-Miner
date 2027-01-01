@@ -20,7 +20,7 @@ import Darwin
  private var completed=false
  private var cancelled=false
  private var cancelsUpdate:Bool { Bundle.main.object(forInfoDictionaryKey:"FixtureCancelUpdate") as? Bool == true }
- private let started=ContinuousClock.now
+ private let started=ProcessInfo.processInfo.systemUptime
  static var reportURL:URL { URL(fileURLWithPath:Bundle.main.object(forInfoDictionaryKey:"FixtureReportPath") as! String) }
  static var stateURL:URL { URL(fileURLWithPath:Bundle.main.object(forInfoDictionaryKey:"FixtureStatePath") as! String) }
  static func report(_ event:String,_ extra:[String:Any]=[:]) {
@@ -56,20 +56,20 @@ import Darwin
     let peer=try await NSWorkspace.shared.openApplication(at:Bundle.main.bundleURL,configuration:config)
     Self.report("peer-opened",["peerPID":peer.processIdentifier])
    }
-   let peerDeadline=ContinuousClock.now.advanced(by:.seconds(10))
+   let peerDeadline=ProcessInfo.processInfo.systemUptime+10
    while !["default","BTC","ETH"].allSatisfy({FileManager.default.fileExists(atPath:Self.stateURL.appendingPathComponent("peer-ready-\($0)").path)}) {
-    guard ContinuousClock.now<peerDeadline else { throw MinerError.message("Fixture peers did not start") }
-    try await Task.sleep(for:.milliseconds(20))
+    guard ProcessInfo.processInfo.systemUptime<peerDeadline else { throw MinerError.message("Fixture peers did not start") }
+    try await Task.sleep(nanoseconds:20_000_000)
    }
    let process=Process();process.executableURL=Bundle.main.executableURL;process.arguments=["--fixture-worker"]
    try process.run();worker=process
    // Wait for the independent fixture worker to acquire the same FileLease a
    // supervised mining worker would hold. This performs no hashing or network.
    let workerMarker=Self.stateURL.appendingPathComponent("worker-ready")
-   let deadline=ContinuousClock.now.advanced(by:.seconds(10))
+   let deadline=ProcessInfo.processInfo.systemUptime+10
    while !FileManager.default.fileExists(atPath:workerMarker.path) {
-    guard ContinuousClock.now<deadline else { throw MinerError.message("Fixture worker did not start") }
-    try await Task.sleep(for:.milliseconds(20))
+    guard ProcessInfo.processInfo.systemUptime<deadline else { throw MinerError.message("Fixture worker did not start") }
+    try await Task.sleep(nanoseconds:20_000_000)
    }
    let custom=UpdateUserDriver(installedVersion:"1.0 (1)")
    custom.prepareForInstallation={ [weak self] in
@@ -107,7 +107,7 @@ import Darwin
    Self.report("cancelled",["workerRunning":worker?.isRunning ?? false,"remainingPeers":coordinator?.matchingPeers().count ?? -1])
    DispatchQueue.main.asyncAfter(deadline:.now()+0.2) { NSApp.terminate(nil) };return
   }
-  if ContinuousClock.now-started > .seconds(95) {
+  if ProcessInfo.processInfo.systemUptime-started > 95 {
    completed=true;Self.report("fixture-error",["message":"Sparkle fixture exceeded its bounded timeout"]);NSApp.terminate(nil);return
   }
   guard let driver,let content=driver.updateWindow?.contentView else { return }

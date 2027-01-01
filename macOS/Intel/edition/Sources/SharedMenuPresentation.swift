@@ -62,6 +62,7 @@ extension MinerApp {
   let overall=selected.values.contains{$0.level=="issue"} ? "issue" : selected.values.contains{$0.level=="working"} ? "working" : "inactive"
   setStatusIcon(overall)
   statusItem.button?.toolTip="Idle Miner · \(selected.count) currency instance\(selected.count==1 ? "":"s") · open for per-currency status"
+  rootUpdateItem?.title=builtInUpdater.menuTitle
  }
  // Only the menu owner renders the combined status. A local pause must
  // never overwrite another currency's error or working indicator.
@@ -98,6 +99,7 @@ extension MinerApp {
    sharedCurrencyRows[coin]=row;menu.addItem(row)
   }
   menu.addItem(.separator());_=add("Settings…",#selector(showSettings),key:",",to:menu)
+  rootUpdateItem=add(builtInUpdater.menuTitle,#selector(checkForUpdates),to:menu)
   _=add("Wallet & Payout Help",#selector(showHelp),to:menu);_=add("About Idle Miner",#selector(showAbout),to:menu)
   menu.addItem(.separator());_=add("Start All Mining",#selector(startAllCurrencies),to:menu);_=add("Stop All Mining",#selector(stopAllCurrencies),to:menu);_=add("Quit Idle Miner",#selector(quitAllCurrencies),key:"q",to:menu)
   unifiedMenu=menu;statusItem.menu=menu
@@ -135,7 +137,7 @@ extension MinerApp {
   startMining()
  }
  @objc func startAllCurrencies() {
-  guard !quitting else { return }
+  guard !quitting,!updateBlocksMining else { return }
   refreshSharedSettings()
   guard let saved=try? Settings.load(from:settingsURL) else { alert("Could not read the saved wallets. Open Settings and try again.");return }
   let currencies=StartupPlan.configuredCurrencies(saved)

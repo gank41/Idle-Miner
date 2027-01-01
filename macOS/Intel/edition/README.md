@@ -1,6 +1,6 @@
-# Idle Miner 1.9.6 (18) for Intel Macs
+# Idle Miner 1.9.6 (19) for Intel Macs
 
-This standalone edition targets x86_64 and macOS 12.0. It omits automatic login registration and the Apple silicon updater. Use Monterey’s Login Items and manual Intel updates. Normal launches open stopped.
+This standalone edition targets x86_64 and macOS 12.0. Use Monterey’s Login Items to open the app at login. Choose Check for Updates from the ₿ menu for signed Intel updates. Optional daily or weekly checks never install automatically. Normal launches open stopped.
 
 ## Build and test
 
@@ -9,9 +9,9 @@ Copy this Sources folder to a writable location. With a current Xcode toolchain 
     bash build.sh
     bash test.sh
 
-The build verifies the pinned official Intel XMRig download and writes an app to build/. Supply the same optional absolute output directory to both scripts for a new build. The scripts preserve existing app copies. To sign with a Developer ID Application identity in your Keychain, set IDLE_MINER_SIGN_IDENTITY before building. The default is local ad hoc signing. Notarization is a separate distribution step.
+The build verifies the pinned Sparkle 2.10.1 framework and official Intel XMRig download and writes an app to build/. Supply the same optional absolute output directory to both scripts for a new build. The scripts preserve existing app copies. To sign with a Developer ID Application identity in your Keychain, set IDLE_MINER_SIGN_IDENTITY before building. The default is local ad hoc signing. Notarization is a separate distribution step.
 
-The test suite requires an interactive macOS session, power, enough free memory for RandomX, and Rosetta 2 on Apple silicon. It opens test windows and runs a short offline benchmark with temporary state. No wallet or pool login is required.
+The test suite requires an interactive macOS session, power, enough free memory for RandomX, and Rosetta 2 on Apple silicon. It opens test windows and runs a short offline benchmark with temporary state. No wallet or pool login is required. For the separate Sparkle installation tests, run `IDLE_MINER_TEST_INTEL=1 python3 Tests/SparkleInstallIntegration.py` after building. Those tests use disposable apps, test-only keys and a loopback server.
 
 ## Architecture and licensing
 

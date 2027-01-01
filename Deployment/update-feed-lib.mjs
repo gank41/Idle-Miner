@@ -58,7 +58,7 @@ export async function inspectRelease(directory, version) {
   if (entries.size !== records.size - 1) throw new Error('Unexpected assets in SHA256SUMS.');
   return records;
 }
-// The Intel edition is a separate, manual download. Keep its hash independent
+// The original Intel build 18 is an immutable manual download. Keep its hash independent
 // of both the signed updates and the already published v1.9.6 checksums.
 export const intelVersion = '1.9.6';
 export async function inspectIntelDownload(directory) {

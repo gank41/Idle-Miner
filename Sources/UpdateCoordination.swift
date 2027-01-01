@@ -76,7 +76,7 @@ enum UpdateReleaseNotes {
   if !engineLeases.isEmpty { return }
   isPreparing=true
   stop()
-  let deadline=ContinuousClock.now.advanced(by:.seconds(timeout))
+  let deadline=ProcessInfo.processInfo.systemUptime+timeout
   var asked=Set<pid_t>()
   do {
    while true {
@@ -98,10 +98,10 @@ enum UpdateReleaseNotes {
       return
      } catch { /* A supervised worker is still finishing its graceful stop. */ }
     }
-    guard ContinuousClock.now<deadline else {
+    guard ProcessInfo.processInfo.systemUptime<deadline else {
      throw MinerError.message("Idle Miner could not finish stopping every mining window and worker. The update was cancelled and your current app is unchanged. Close other Idle Miner windows, wait for mining to stop, then try again.")
     }
-    try await Task.sleep(for:.milliseconds(100))
+    try await Task.sleep(nanoseconds:100_000_000)
    }
   } catch { try? resume.cancel();resumePIDs=nil;engineLeases.removeAll();isPreparing=false;throw error }
  }

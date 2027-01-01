@@ -4,9 +4,10 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, truncate } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash, createPrivateKey, createPublicKey, randomBytes } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, randomBytes, sign } from 'node:crypto';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
+import { intelNames, intelRelease, verifyIntelUpdate } from './intel-feed.mjs';
 import { inspectIntelDownload, releaseFiles, publicKey, verifySignature, verifyAppcast, verifyArchives, inspectRelease, validateNotes, validateVersion } from './update-feed-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -55,6 +56,30 @@ try {
   const appcastPath = join(feeds, 'appcast.xml'), appcastBytes = await readFile(appcastPath);
   verifyAppcast(appcastBytes, key);
   count++;
+  // The release key is shared. A valid signature alone cannot select a platform.
+  const { dmg, url, checksum } = intelNames();
+  const signedFeed = join(intel, intelRelease.feed);
+  const fixtureImage = Buffer.from('Intel test image');
+  const signTest = data => sign(null, data, privateKey).toString('base64');
+  const makeFeed = async target => {
+    const xml = Buffer.from(`<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>${intelRelease.build}</sparkle:version><sparkle:shortVersionString>${intelRelease.version}</sparkle:shortVersionString><sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion><enclosure url="${target}" length="${fixtureImage.length}" type="application/x-apple-diskimage" sparkle:edSignature="${signTest(fixtureImage)}"></enclosure></item></channel></rss>`);
+    await writeFile(signedFeed, Buffer.concat([xml, Buffer.from(`<!-- sparkle-signatures:
+edSignature: ${signTest(xml)}
+length: ${xml.length}
+-->
+`)]));
+  };
+  await writeFile(join(intel, dmg), fixtureImage);
+  await writeFile(join(intel, checksum), createHash('sha256').update(fixtureImage).digest('hex') + '  ' + dmg + '\n');
+  await assert.rejects(verifyIntelUpdate(intel, appcastPath, key), /does not match/);
+  await makeFeed(url.replace(dmg, `Idle-Miner-${intelRelease.version}-macOS.dmg`));
+  await assert.rejects(verifyIntelUpdate(intel, signedFeed, key), /does not match/);
+  await makeFeed(url);
+  assert.deepEqual(await verifyIntelUpdate(intel, signedFeed, key), [dmg, checksum]);
+  await writeFile(join(intel, dmg), Buffer.alloc(fixtureImage.length));
+  await assert.rejects(verifyIntelUpdate(intel, signedFeed, key), /Invalid Ed25519/);
+  count += 4;
+
   const manifest = JSON.parse(manifestBytes);
   const records = await inspectRelease(current, '1.9');
   const badManifest = structuredClone(manifest);

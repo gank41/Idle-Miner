@@ -1,5 +1,9 @@
 # Changes
 
+## 1.9.6 — Intel Mac build 19
+
+Add a signed Intel update feed for Monterey and later. After one manual upgrade from build 18, choose **Check for Updates** in the ₿ menu or enable daily or weekly checks in Settings. You choose when to install. Successful in-app updates restore the currencies that were enabled. Apple silicon and Linux remain on build 18.
+
 ## 1.9.6 — build 18
 
 Add an Intel Mac edition for macOS 12 Monterey or later with manual updates and support for macOS Login Items. Reduce background disk writes on Mac and Linux. Fix shared menu status and resource use on Mac, protect paused sessions during benchmark requests, and improve Linux power detection. See [release notes](docs/releases/v1.9.6.md).

@@ -2,7 +2,7 @@
 
 ## Intel Mac
 
-The [Intel Mac disk image](https://idleminer.app/#intel) includes its own **Sources** folder for macOS 12 Monterey or later. Copy that folder to a writable location and follow its README to build and test the Intel edition. This edition uses manual updates and macOS Login Items.
+The [Intel Mac disk image](https://idleminer.app/#intel) includes its own **Sources** folder for macOS 12 Monterey or later. Copy that folder to a writable location and follow its README to build and test the Intel edition. Build 19 adds a signed Intel-only Sparkle feed. Login still uses macOS Login Items.
 
 ## Apple Silicon Mac
 

@@ -10,7 +10,17 @@ npm install --prefix Deployment
 
 ## Intel download
 
-Keep `Idle-Miner-1.9.6-Intel-Monterey.dmg` and `SHA256SUMS-Intel.txt` together in the complete 1.9.6 release directory. The Intel edition includes its source on the disk image and uses manual updates. Its separate checksum preserves the existing published `SHA256SUMS.txt`, Apple silicon appcast and Linux manifest. The site builder and verifier check the Intel download against the pinned digest. Include the archived 1.9.6 directory with `--previous-release-dir` when staging future releases.
+Keep `Idle-Miner-1.9.6-Intel-Monterey.dmg` and `SHA256SUMS-Intel.txt` together in the complete 1.9.6 release directory. Build 18 includes its source on the disk image and requires one manual upgrade. Its separate checksum preserves the existing published `SHA256SUMS.txt`, Apple silicon appcast and Linux manifest. The site builder and verifier check the Intel download against the pinned digest. Include the archived 1.9.6 directory with `--previous-release-dir` when staging future releases.
+
+### Intel releases starting with build 19
+
+Set the Intel marketing version and build in `macOS/Intel/edition/macOS/Info.plist` and `Deployment/intel-feed.mjs`. Package the notarized Intel app in `Idle-Miner-VERSION-Intel-Monterey-bBUILD.dmg`. Verify the mounted app’s Intel slices, minimum OS, bundle ID, Sparkle key and feed, and notarization. After stapling the final image, run the following in a clean release directory through the repository script.
+
+```sh
+node Deployment/create-intel-feed.mjs /path/to/intel-release /path/to/intel-notes.txt
+```
+
+The signer uses the existing Idle Miner signing account. Keep the final DMG, `SHA256SUMS-Intel-bBUILD.txt` and signed `intel-appcast.xml` with the matching release. Preserve old downloads. The site build checks the signed XML, exact Intel file name, length, signature and checksum, then copies the signed feed unchanged to `/updates/intel-appcast.xml`. Use the existing signed Apple silicon and Linux feeds for Intel-only releases.
 
 ## Prepare and sign a release
 

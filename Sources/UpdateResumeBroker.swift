@@ -33,7 +33,7 @@ import AppKit
  private var hasControllerExited:Bool { controllerExited || controller?.isTerminated==true }
  private var timer:Timer?
  private var terminating=false
- private var deadline=ContinuousClock.now
+ private var deadline=ProcessInfo.processInfo.systemUptime
  private var capability:UUID?
  private var leases=[FileLease]()
  init(hostURL:URL,base:URL,controllerPID:Int32?) {
@@ -79,7 +79,7 @@ import AppKit
     leases=held;timer?.invalidate();NSApp.reply(toApplicationShouldTerminate:true);return
    } catch { /* A supervised worker may still be finishing. */ }
   }
-  if ContinuousClock.now>=deadline {
+  if ProcessInfo.processInfo.systemUptime>=deadline {
    if let capability { try? store.discard(capability:capability) }
    terminating=false;NSApp.reply(toApplicationShouldTerminate:false)
   }
@@ -93,7 +93,7 @@ import AppKit
    // send a quit request to the still usable host application.
    timer?.invalidate();return .terminateNow
   }
-  capability=token;terminating=true;deadline=ContinuousClock.now.advanced(by:.seconds(30))
+  capability=token;terminating=true;deadline=ProcessInfo.processInfo.systemUptime+30
   let clock=Timer(timeInterval:0.1,repeats:true) { [weak self] _ in MainActor.assumeIsolated { self?.pollController() } }
   RunLoop.main.add(clock,forMode:.common);timer=clock
   if !hasControllerExited { _=controller?.terminate() }

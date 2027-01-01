@@ -4,6 +4,7 @@ import { resolve, dirname, basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { intelVersion, inspectIntelDownload, inspectRelease, publicKey, validateManifest, verifySignature, verifyAppcastManifest, verifyArchives, externalOutput } from './update-feed-lib.mjs';
 
+import { intelNames, intelRelease, verifyIntelUpdate } from './intel-feed.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 const { marked } = await import(process.env.IDLE_MINER_MARKED_MODULE ? pathToFileURL(process.env.IDLE_MINER_MARKED_MODULE).href : 'marked');
@@ -94,7 +95,7 @@ for (const file of releaseFiles) {
   const htmlName = file.replace(/\.md$/, '.html');
   await writeFile(join(output, 'releases', htmlName), frame('Release ' + basename(file, '.md'), rewriteLinks(marked.parse(content)), '/releases/' + htmlName));
 }
-await writeFile(join(output, 'releases/index.html'), frame('Release notes', '<h1>Release notes</h1><ul>' + releaseFiles.map(file => `<li><a href="/releases/${file.replace(/\.md$/, '.html')}">${esc(basename(file, '.md'))}</a></li>`).join('') + `</ul><p><a href="/downloads/v${version}/SHA256SUMS.txt">Current release SHA-256 checksums</a></p>${manifest.build >= 18 ? `<p><a href="/downloads/v${intelVersion}/SHA256SUMS-Intel.txt">Intel Mac ${intelVersion} SHA-256 checksum</a></p>` : ''}`, '/releases/'));
+await writeFile(join(output, 'releases/index.html'), frame('Release notes', '<h1>Release notes</h1><ul>' + releaseFiles.map(file => `<li><a href="/releases/${file.replace(/\.md$/, '.html')}">${esc(basename(file, '.md'))}</a></li>`).join('') + `</ul><p><a href="/downloads/v${version}/SHA256SUMS.txt">Current release SHA-256 checksums</a></p>${manifest.build >= 18 ? `<p><a href="/downloads/v${intelRelease.version}/${intelNames().checksum}">Intel Mac ${intelRelease.version} build ${intelRelease.build} SHA-256 checksum</a></p>` : ''}`, '/releases/'));
 for (const name of records.keys()) await copy(join(releaseDir, name), join(output, 'downloads', 'v' + version, name));
 for (const [oldVersion, { directory, records: oldRecords }] of previousReleases) {
   for (const name of oldRecords.keys()) await copy(join(directory, name), join(output, 'downloads', 'v' + oldVersion, name));
@@ -107,7 +108,18 @@ if (manifest.build >= 18) {
     await copy(join(directory, name), join(output, 'downloads', 'v' + intelVersion, name));
   }
 }
-await mkdir(join(output, 'updates'));
+if (manifest.build >= 18) {
+  // An Intel-only release does not require reissuing the other signed feeds.
+  const { version: intel, feed } = intelRelease;
+  const dir = intel === version ? releaseDir : previousReleases.get(intel)?.directory;
+  if (!dir) throw new Error('Missing Intel release directory.');
+  const path = join(dir, feed);
+  for (const name of await verifyIntelUpdate(dir, path, key)) {
+    await copy(join(dir, name), join(output, 'downloads', 'v' + intel, name));
+  }
+  await copy(path, join(output, 'updates', feed));
+}
+await mkdir(join(output, 'updates'), { recursive: true });
 await writeFile(join(output, 'updates/stable.json'), manifestBytes);
 await writeFile(join(output, 'updates/stable.json.sig'), manifestSignature);
 await writeFile(join(output, 'updates/appcast.xml'), appcastBytes);

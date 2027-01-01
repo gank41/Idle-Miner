@@ -145,7 +145,7 @@ private final class UpdateStateFixtureCoder:NSCoder {
   }
   func snapshot(_ name:String,_ appearance:NSAppearance.Name) async throws {
    window.appearance=NSAppearance(named:appearance)
-   try await Task.sleep(for:.milliseconds(100))
+   try await Task.sleep(nanoseconds:100_000_000)
    let content=window.contentView!;content.layoutSubtreeIfNeeded();content.displayIfNeeded()
    guard let bitmap=content.bitmapImageRepForCachingDisplay(in:content.bounds) else { fatalError("Cannot snapshot updater view") }
    window.effectiveAppearance.performAsCurrentDrawingAppearance { content.cacheDisplay(in:content.bounds,to:bitmap) }

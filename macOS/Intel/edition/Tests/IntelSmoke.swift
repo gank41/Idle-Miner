@@ -15,8 +15,19 @@ import AppKit
         super.applicationDidFinishLaunching(note)
         precondition(!enabled && !engine.running && settings.address.isEmpty)
         precondition(statusItem.button?.title == "₿" && sharedCurrencyRows.count == 4)
-        precondition(unifiedMenu != nil && unifiedMenu?.item(withTitle: "Check for Updates…") == nil)
+        precondition(unifiedMenu != nil && unifiedMenu?.item(withTitle: "Check for Updates…")?.action == #selector(checkForUpdates))
+        precondition(builtInUpdater.responds(to: NSSelectorFromString("updater:shouldProceedWithUpdate:updateCheck:error:")))
+        precondition(MacUpdateChannel.identifier == "local.jeff.idleminer.intel")
+        precondition(MacUpdateChannel.feed == "https://idleminer.app/updates/intel-appcast.xml")
+        let url = "https://idleminer.app/downloads/v1.9.6/Idle-Miner-1.9.6-Intel-Monterey-b19.dmg"
+        precondition(MacUpdateChannel.accepts(url: URL(string: url), version:"1.9.6",build:"19"))
+        for bad in [url.replacingOccurrences(of:"Intel-Monterey-b19",with:"macOS"),url.replacingOccurrences(of:"b19",with:"b20"),url+"?archive=macOS",url.replacingOccurrences(of:"https:",with:"http:"),url.replacingOccurrences(of:"idleminer.app",with:"example.org")] {
+            precondition(!MacUpdateChannel.accepts(url:URL(string:bad),version:"1.9.6",build:"19"))
+        }
+        print("PASS: Intel-only signed update route and Sparkle validation delegate")
         showSettings()
+        precondition(automaticUpdateCheck.state == .off && !automaticUpdateFrequency.isEnabled)
+        precondition(automaticUpdateFrequency.itemTitles == ["Daily","Weekly"])
         precondition(window?.isVisible == true && walletFields.count == 4)
         window?.orderOut(nil)
         showAbout()

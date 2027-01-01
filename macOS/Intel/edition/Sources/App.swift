@@ -17,6 +17,7 @@ import AppKit
  var unifiedMenu:NSMenu?
  var sharedCurrencyRows=[String:NSMenuItem]()
  var sharedRemoteSummaries=[String:MenuSummary]()
+ var rootUpdateItem:NSMenuItem?
  var sharedMenuSignature=""
  var sharedMenuTracking=false
  var sharedCurrencyLevels=[String:String]()
@@ -47,6 +48,7 @@ import AppKit
  var timer:Timer?
  var activity:NSObjectProtocol?
  var enabled=false
+ var automaticMiningIntent:Bool { (enabled || pendingRestart) && benchmarkDeadline==nil }
  var desiredThreads=0
  var loadGovernor=LoadGovernor()
  var quitting=false
@@ -57,13 +59,19 @@ import AppKit
  var accepted=0
  var localStats=LocalMiningStats()
  let statsService=StatsService()
+ lazy var builtInUpdater=BuiltInUpdater(app:self)
+ var updateBlocksMining:Bool { builtInUpdater.isPreparingToInstall }
  var statsWindow:StatsWindow?
  func environmentSample()->Environment { sensors.sample() }
  var engineResources:URL { Bundle.main.resourceURL! }
+ var automaticUpdateNetworkingEnabled:Bool { statisticsNetworkingEnabled && Bundle.main.bundleURL.pathExtension=="app" }
  var statisticsNetworkingEnabled:Bool { Bundle.main.bundleIdentifier=="local.jeff.idleminer.intel" }
  let priceItem=NSMenuItem(title:"Coin price · loading…",action:nil,keyEquivalent:"")
  let balanceItem=NSMenuItem(title:"Pool balance · checking…",action:nil,keyEquivalent:"")
  var window:NSWindow?
+ let automaticUpdateCheck=NSButton(checkboxWithTitle:"Automatically check for updates",target:nil,action:nil)
+ let automaticUpdateFrequency=NSPopUpButton()
+ let automaticUpdateHint=NSTextField(wrappingLabelWithString:"Checks look for Intel Mac updates while Idle Miner is open. You choose when to download and install.")
  let coinField=NSPopUpButton()
  let walletField=NSTextField()
  let threadsField=NSPopUpButton()
@@ -93,6 +101,8 @@ import AppKit
    let coin=String(argument.dropFirst("--currency=".count))
    if Settings.coins.contains(coin) { settings.switchCoin(to:coin) }
   }
+  let updateResume=try? UpdateResumeStore(base:baseFolder).consume(bundleURL:Bundle.main.bundleURL,build:Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "",version:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "",loginLaunch:false,capability:UpdateResumeBroker.capability(in:CommandLine.arguments))
+  if let updateResume { settings.switchCoin(to:updateResume.primaryCoin) }
   DistributedNotificationCenter.default().addObserver(self,selector:#selector(showProfile(_:)),name:Notification.Name("local.jeff.idleminer.intel.showProfile"),object:profileName)
   engine=Engine(resources:engineResources,folder:folder.appendingPathComponent("Logs",isDirectory:true))
   engine.leaseURL=coordinator?.engineLeaseURL
@@ -124,7 +134,8 @@ import AppKit
   let t=Timer(timeInterval:1,repeats:true){ [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
   RunLoop.main.add(t,forMode:.common); timer=t
   tick()
-  if let argument=CommandLine.arguments.first(where:{$0.hasPrefix("--boost-minutes=")}),
+  if let updateResume { restoreAfterUpdate(updateResume) }
+  else if let argument=CommandLine.arguments.first(where:{$0.hasPrefix("--boost-minutes=")}),
      let minutes=Int(argument.dropFirst("--boost-minutes=".count)), TimedBoost.durations.contains(minutes) {
    beginBoost(minutes:minutes)
   } else if let argument=CommandLine.arguments.first(where:{$0.hasPrefix("--start-configured-mining=")}),
@@ -140,6 +151,12 @@ import AppKit
   refreshSharedSettings()
   if menu === unifiedMenu { sharedMenuTracking=true }
   updateStatistics()
+ }
+ func restoreAfterUpdate(_ plan:UpdateResumePlan) {
+  if plan.currencies[settings.coin]==true { startMining() }
+  for coin in Settings.coins where coin != settings.coin && plan.currencies[coin] != nil {
+   openCurrencyInstance(coin,startMining:plan.currencies[coin]==true,showStats:false)
+  }
  }
  func makeMenus() {
   let main=NSMenu(); let edit=NSMenu(title:"Edit"); let editItem=NSMenuItem(); editItem.submenu=edit
@@ -183,6 +200,7 @@ import AppKit
   addCurrencyMenus(to:appMenu)
   _=add("Settings…",#selector(showSettings),key:",",to:appMenu)
   _=add("About Idle Miner",#selector(showAbout),to:appMenu)
+  _=add("Check for Updates…",#selector(checkForUpdates),to:appMenu)
   appMenu.addItem(.separator())
   _=add("Start All Mining",#selector(startAllCurrencies),to:appMenu)
   _=add("Stop All Mining",#selector(stopAllCurrencies),to:appMenu)
@@ -193,6 +211,7 @@ import AppKit
   let item=NSMenuItem(title:title,action:action,keyEquivalent:key); item.target=self; menu.addItem(item); return item
  }
  @objc func startMining() {
+  guard !updateBlocksMining else { return }
   guard !enabled,benchmarkDeadline==nil,!engine.running else { return }
   guard Wallet.valid(settings.address,coin:settings.coin) else { showSettings(); formError.stringValue="Paste your public \(settings.coin) Receive address, then save."; return }
   guard coordinator?.claimCoin(settings.coin) != false else { alert("Another Idle Miner instance is already mining \(settings.coin). Stop it or select a different currency.");return }
@@ -201,6 +220,7 @@ import AppKit
  }
  @objc func startBoost(_ sender:NSMenuItem) { beginBoost(minutes:sender.tag) }
  func beginBoost(minutes:Int) {
+  guard !updateBlocksMining else { return }
   guard let session=TimedBoost(minutes:minutes,now:BoostClock.now) else { return }
   guard benchmarkDeadline==nil else { alert("Stop the offline benchmark before starting Boost."); return }
   guard Wallet.valid(settings.address,coin:settings.coin) else { showSettings(); formError.stringValue="Save your public receive address before starting Boost."; return }
@@ -216,6 +236,7 @@ import AppKit
   if !engine.running { coordinator?.releaseCoin() };tick()
  }
  @objc func startBenchmark(_ sender:NSMenuItem) {
+  guard !updateBlocksMining else { return }
   guard !enabled,!pendingRestart,benchmarkDeadline==nil,!engine.running else { alert("Stop the current mining session before starting a benchmark."); return }
   let e=environmentSample()
   guard e.onAC && e.thermal<2 && !e.memoryPressure && !e.sleeping else { alert(Policy.pauseReason(e)); return }
@@ -228,9 +249,11 @@ import AppKit
   refreshSharedSettings()
   drainSharedMenuCommands()
   guard !quitting else { return }
+  builtInUpdater.pollAutomaticChecks()
   sessionClock.sample(hashing:engine.ready && !engine.isStopping && !engine.isChanging && (localStats.currentRate() ?? 0)>0)
   if statisticsNetworkingEnabled { statsService.refresh(coin:settings.coin,address:settings.address) }
   defer { updateStatistics() }
+  if updateBlocksMining { desiredThreads=0;engine.stop();return }
   let e=environmentSample()
   desiredThreads=0
   let now=BoostClock.now
@@ -337,6 +360,9 @@ import AppKit
  }
  @objc func quitApp() { NSApp.terminate(nil) }
  func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+  // Capture actual in-memory intent before termination clears enabled. The
+  // request is scoped to this bundle/build/profile/PID and acknowledges once.
+  try? UpdateResumeStore(base:baseFolder).acknowledge(bundleURL:Bundle.main.bundleURL,sourceBuild:Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "",profile:profileName,pid:getpid(),coin:settings.coin,enabled:automaticMiningIntent)
   quitting=true;statusItem?.isVisible=false;sharedMenuStore?.releaseOwnership()
   enabled=false; boost=nil; benchmarkDeadline=nil; timer?.invalidate()
   if engine?.running == true { quitting=true; engine.stop(); return .terminateLater }
@@ -353,7 +379,7 @@ import AppKit
   for (currency,field) in walletFields { field.stringValue=settings.wallets[currency] ?? (settings.coin==currency ? settings.address : "") }
   dockCheck.state=settings.showDock ? .on : .off;menuBarCheck.state=settings.showMenuBar ? .on : .off
   threadsField.selectItem(withTag:settings.idleThreads); activeCheck.state=settings.pauseWhileActive ? .on : .off
-  formError.stringValue=""; updateGuidance()
+  formError.stringValue=""; updateGuidance();synchronizeAutomaticUpdateControls()
   NSApp.activate(ignoringOtherApps:true); window?.makeKeyAndOrderFront(nil)
   window?.makeFirstResponder(walletField)
  }
@@ -381,13 +407,36 @@ import AppKit
   for n in [2,4,8,12] { threadsField.addItem(withTitle:"\(n) threads");threadsField.lastItem!.tag=n };row(threadsField)
   row(activeCheck);row(dockCheck);row(menuBarCheck)
   row(label("Intel edition",true))
-  row(label("To open Idle Miner at login on Monterey, add it in System Preferences → Users & Groups → Login Items. It opens stopped. Choose Start Mining when ready."))
-  row(label("Install updates manually using a disk image labeled for Intel Macs."))
+  row(label("To open Idle Miner at login on Monterey, add it in System Preferences → Users & Groups → Login Items. It opens stopped."))
+  automaticUpdateCheck.target=self;automaticUpdateCheck.action=#selector(automaticUpdateSettingsChanged(_:));row(automaticUpdateCheck)
+  automaticUpdateFrequency.addItems(withTitles:["Daily","Weekly"]);automaticUpdateFrequency.target=self;automaticUpdateFrequency.action=#selector(automaticUpdateSettingsChanged(_:));row(automaticUpdateFrequency)
+  automaticUpdateHint.font = .systemFont(ofSize:12);automaticUpdateHint.textColor = .secondaryLabelColor;row(automaticUpdateHint)
   row(label("Each currency uses a separate mining dataset (about 2 GB). Running instances share the total thread limit and reserve two CPU cores where possible. Active-use, battery, sleep, heat and memory protections still apply. Keep a Dock or menu bar icon enabled."))
   formError.textColor = .systemRed;formError.font = .systemFont(ofSize:12);row(formError)
   let buttons=NSStackView();buttons.orientation = .horizontal;buttons.spacing=12
   buttons.addArrangedSubview(NSButton(title:"Wallet & Payout Help",target:self,action:#selector(showHelp)))
   let save=NSButton(title:"Save Settings",target:self,action:#selector(saveSettings));save.keyEquivalent="\r";buttons.addArrangedSubview(save);stack.addArrangedSubview(buttons)
+ }
+ func synchronizeAutomaticUpdateControls() {
+  automaticUpdateCheck.state=settings.automaticUpdateChecks ? .on:.off
+  automaticUpdateFrequency.selectItem(withTitle:settings.updateCheckFrequency=="weekly" ? "Weekly":"Daily")
+  automaticUpdateFrequency.isEnabled=settings.automaticUpdateChecks
+  builtInUpdater.configurePreferences()
+ }
+ @objc func automaticUpdateSettingsChanged(_ sender:NSControl) {
+  if sender === automaticUpdateCheck { setAutomaticUpdatePreferences(enabled:automaticUpdateCheck.state == .on,frequency:nil) }
+  else { setAutomaticUpdatePreferences(enabled:nil,frequency:automaticUpdateFrequency.titleOfSelectedItem=="Weekly" ? "weekly":"daily") }
+ }
+ func setAutomaticUpdatePreferences(enabled:Bool?,frequency:String?) {
+  do {
+   let previous=try Settings.load(from:settingsURL)
+   var next=previous;next.automaticUpdateChecks=enabled ?? previous.automaticUpdateChecks;next.updateCheckFrequency=frequency ?? previous.updateCheckFrequency
+   try next.save(to:settingsURL,walletChanges:[:],updateDefaultCoin:false,automaticUpdateChecksChange:enabled,updateCheckFrequencyChange:frequency)
+   // Preserve the normal wallet-change safety path if another currency edited
+   // a receive address while this preferences window was open.
+   lastSettingsData=nil;refreshSharedSettings();synchronizeAutomaticUpdateControls()
+   builtInUpdater.preferencesChanged(requestNotifications:enabled==true && !previous.automaticUpdateChecks)
+  } catch { formError.stringValue=error.localizedDescription;synchronizeAutomaticUpdateControls() }
  }
  @objc func coinChanged() { updateGuidance();formError.stringValue="Saving selects this currency and stops the current session." }
  func updateGuidance() {

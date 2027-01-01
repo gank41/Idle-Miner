@@ -13,3 +13,6 @@ This edition uses the [official Intel Mac binary](https://github.com/xmrig/xmrig
 
 XMRig includes components such as RandomX and other bundled libraries with their own notices. Retain the complete upstream archive and its copyright/license files when redistributing; licensing the Idle Miner application under GPL-3.0 does not erase those terms. The normal configured 1% XMRig developer donation remains enabled. Provider fees are separate.
 
+## Sparkle 2.10.1
+
+The update mechanism uses [Sparkle](https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1). The build verifies the pinned release archive before embedding the framework and its helpers. See [Sparkle’s license and notices](macOS/Resources/Sparkle-LICENSE.txt).
